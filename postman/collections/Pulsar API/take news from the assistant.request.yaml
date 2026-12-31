@@ -1,0 +1,13 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/agent/inbox'
+order: 23720
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('has a list and a number', () => {
+        pm.expect(pm.response.json().news).to.be.an('array');
+        pm.expect(pm.response.json().waiting).to.be.a('number');
+      });

@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/mcp/tasks'
+order: 23320
+headers:
+  - key: Authorization
+    value: 'Bearer {{ai_key}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('gives a number', () => pm.expect(pm.response.json().waiting).to.be.a('number'));

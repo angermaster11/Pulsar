@@ -1,0 +1,10 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/agent/library'
+order: 23740
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('says what is left', () => pm.expect(pm.response.json().remaining).to.be.a('number'));

@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/notes/{{note}}'
+order: 25000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('explains the error', () => pm.expect(pm.response.json().error).to.be.a('string'));

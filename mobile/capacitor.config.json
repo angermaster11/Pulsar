@@ -1,0 +1,7 @@
+{
+  "appId": "app.pulsar.notes",
+  "appName": "Pulsar",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "plugins": { "SystemBars": { "insetsHandling": "disable" } }
+}

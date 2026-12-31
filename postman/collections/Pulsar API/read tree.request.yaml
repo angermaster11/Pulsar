@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/tree'
+order: 19000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('lists the note without its content', () => {
+        const note = pm.response.json().notes.find((n) => n.id === pm.collectionVariables.get('note'));
+        pm.expect(note).to.be.an('object');
+        pm.expect(note).to.not.have.property('content');
+      });
+      pm.test('lists PDFs', () => pm.expect(pm.response.json().files).to.be.an('array'));

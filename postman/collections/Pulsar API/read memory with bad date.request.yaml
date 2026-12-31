@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/memory?before=yesterday'
+order: 23000
+queryParams:
+  - key: before
+    value: 'yesterday'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('explains the error', () => pm.expect(pm.response.json().error).to.be.a('string'));

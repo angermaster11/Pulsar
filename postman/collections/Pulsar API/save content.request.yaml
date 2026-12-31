@@ -1,0 +1,36 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{note}}'
+order: 12000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ]
+      },
+      "content_version": 1
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('version goes up', () => pm.expect(pm.response.json().content_version).to.eql(2));
+      pm.test('last edited moves on', () => pm.expect(pm.response.json().updated_at > pm.response.json().created_at).to.be.true);

@@ -1,0 +1,17 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/memory'
+order: 22000
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('today (India time) has the note once, as created, with its latest title', () => {
+        const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+        const day = pm.response.json().days.find((d) => d.day === today);
+        const items = day.activity.filter((a) => a.note_id === pm.collectionVariables.get('note'));
+        pm.expect(items.length).to.eql(1);
+        pm.expect(items[0].kind).to.eql('note_created');
+        pm.expect(items[0].title).to.eql('Renamed note');
+      });

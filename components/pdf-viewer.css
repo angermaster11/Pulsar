@@ -1,0 +1,45 @@
+/* The parts of pdfjs-dist/web/pdf_viewer.css that reading needs. The whole file
+   styles names such as .sidebar and :root, which breaks the rest of the app. */
+
+.pdfViewer { --scale-factor: 1; }
+.pdfViewer .page {
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative; direction: ltr; margin: 0 auto 16px; border-radius: 10px; overflow: hidden; background: #fff;
+}
+.pdfViewer .canvasWrapper { width: 100%; height: 100%; overflow: hidden; }
+.pdfViewer canvas { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; contain: content; }
+
+/* Invisible text over the page, so that it can be selected and copied. */
+.pdfViewer .textLayer {
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  position: absolute; inset: 0; z-index: 0; overflow: clip; text-align: initial; line-height: 1;
+  letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0;
+}
+.pdfViewer .textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; user-select: text; }
+.pdfViewer .textLayer > :not(.markedContent), .pdfViewer .textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  z-index: 1; font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdfViewer .textLayer .markedContent { display: contents; }
+.pdfViewer .textLayer ::selection { color: transparent; background: rgb(60 140 255 / 0.35); }
+.pdfViewer .textLayer br::selection { background: transparent; }
+.pdfViewer .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.pdfViewer .textLayer.selecting .endOfContent { top: 0; }
+.pdfViewer [data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdfViewer [data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdfViewer [data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+
+/* Links. Comments inside the PDF are not shown. */
+.pdfViewer .annotationLayer { position: absolute; top: 0; left: 0; pointer-events: none; transform-origin: 0 0; }
+.pdfViewer .annotationLayer section { position: absolute; box-sizing: border-box; pointer-events: auto; transform-origin: 0 0; }
+.pdfViewer .annotationLayer .linkAnnotation > a { position: absolute; inset: 0; }
+.pdfViewer .annotationLayer .linkAnnotation > a:hover { background: rgb(60 140 255 / 0.15); }
+.pdfViewer .annotationLayer section:not(.linkAnnotation) { display: none; }

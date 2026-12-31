@@ -1,0 +1,12 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/auth/logout'
+order: 27000
+headers:
+  - key: X-Timezone
+    value: Asia/Kolkata
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 204', () => pm.response.to.have.status(204));

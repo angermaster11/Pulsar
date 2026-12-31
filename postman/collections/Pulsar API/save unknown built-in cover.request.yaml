@@ -1,0 +1,19 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{note}}'
+order: 16700
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    { "cover_preset": "no-such-cover" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('explains the error', () => pm.expect(pm.response.json().error).to.be.a('string'));

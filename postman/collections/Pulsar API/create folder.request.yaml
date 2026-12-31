@@ -1,0 +1,21 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/folders'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "name": "Collection run"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('folder', pm.response.json().id);

@@ -1,0 +1,17 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/files/00000000-0000-4000-8000-000000000000'
+order: 21200
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('explains the error', () => pm.expect(pm.response.json().error).to.be.a('string'));

@@ -1,0 +1,28 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/notes'
+order: 10000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "title": "Collection note",
+      "folder_id": "{{subfolder}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      const note = pm.response.json();
+      pm.collectionVariables.set('note', note.id);
+      pm.test('starts at version 1 with dates', () => {
+        pm.expect(note.content_version).to.eql(1);
+        pm.expect(note.created_at).to.be.a('string');
+        pm.expect(note.updated_at).to.be.a('string');
+      });

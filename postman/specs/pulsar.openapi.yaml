@@ -1,0 +1,821 @@
+openapi: 3.0.3
+info:
+  title: Pulsar API
+  version: 0.1.0
+  description: >-
+    Route handlers behind Pulsar, a single-user study app. Every endpoint outside
+    Auth needs the Supabase session cookie that login sets.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: Auth
+    description: Session
+  - name: Profile
+    description: Who the account belongs to
+  - name: AI
+    description: Access for AI assistants
+  - name: Agent
+    description: The voice agent on the home page
+  - name: Folders
+    description: Folder tree
+  - name: Notes
+    description: Notes and their content
+  - name: Files
+    description: Images, PDFs and presentations
+  - name: Memory
+    description: Daily memory
+security:
+  - session: []
+paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '204': { description: Signed in. Session cookies are set. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/auth/signup:
+    post:
+      tags: [Auth]
+      operationId: signup
+      summary: Create the one account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password, minLength: 8 }
+      responses:
+        '201':
+          description: Created. Signed in too, unless confirm_email is true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [confirm_email]
+                properties:
+                  confirm_email: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Pulsar already has its account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Sign out of this browser
+      security: []
+      responses:
+        '204': { description: Signed out. Session cookies are cleared. }
+  /api/profile:
+    get:
+      tags: [Profile]
+      operationId: getProfile
+      summary: Read your profile
+      responses:
+        '200':
+          description: The profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Profile]
+      operationId: saveProfile
+      summary: Create or replace your profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Profile' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/ai-keys:
+    get:
+      tags: [AI]
+      operationId: listAiKeys
+      summary: List AI keys, without the keys themselves
+      responses:
+        '200':
+          description: The keys
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AiKey' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [AI]
+      operationId: createAiKey
+      summary: Create an AI key
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+      responses:
+        '201':
+          description: Created. The only response that ever contains the key.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AiKey'
+                  - type: object
+                    required: [key]
+                    properties:
+                      key: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/ai-keys/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [AI]
+      operationId: revokeAiKey
+      summary: Revoke an AI key
+      responses:
+        '204': { description: Revoked. It stops working at once. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/mcp:
+    post:
+      tags: [AI]
+      operationId: mcp
+      summary: MCP server for AI assistants (streamable HTTP, JSON-RPC)
+      security:
+        - aiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: JSON-RPC response
+          content:
+            application/json:
+              schema: { type: object }
+        '202': { description: Notification accepted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/mcp/tasks:
+    get:
+      tags: [AI]
+      operationId: countTasks
+      summary: Whether there is work for the assistant
+      description: >-
+        For a small script on the assistant's side that asks every minute and wakes
+        the assistant only when waiting is above 0. The work itself comes from the
+        MCP tool get_tasks.
+      security:
+        - aiKey: []
+      responses:
+        '200':
+          description: How many tasks are waiting
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [waiting]
+                properties:
+                  waiting: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/agent:
+    get:
+      tags: [Agent]
+      operationId: getConversation
+      summary: Read the conversation in short-term memory
+      responses:
+        '200':
+          description: Empty after a pause, when a new conversation starts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      required: [role, content]
+                      properties:
+                        role: { type: string, enum: [user, assistant] }
+                        content: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Agent]
+      operationId: askAgent
+      summary: Say something to the agent
+      description: >-
+        Answers as a stream of JSON objects, one per line, while the agent works:
+        {"type":"step","label"}, {"type":"source","title","href"},
+        {"type":"text","text"} with the next piece of the answer, and at the end
+        {"type":"done"} or {"type":"error","error"}.
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200':
+          description: The stream
+          content:
+            application/x-ndjson:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+    delete:
+      tags: [Agent]
+      operationId: closeConversation
+      summary: Clear short-term memory. Long-term memory stays.
+      responses:
+        '204': { description: Cleared }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/agent/tasks:
+    get:
+      tags: [Agent]
+      operationId: listTasks
+      summary: How far Muse is with the last 10 tasks
+      responses:
+        '200':
+          description: Tasks, newest first, and whether Muse is looking for them
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks, muse]
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, request, status, answer, created_at, taken_at, finished_at]
+                      properties:
+                        id: { type: string, format: uuid }
+                        request: { type: string }
+                        status: { type: string, enum: [waiting, taken, done, failed, question] }
+                        answer: { type: string }
+                        created_at: { type: string, format: date-time }
+                        taken_at: { type: string, format: date-time, nullable: true }
+                        finished_at: { type: string, format: date-time, nullable: true }
+                  muse:
+                    type: object
+                    required: [connected, seen, away]
+                    properties:
+                      connected: { type: boolean, description: Whether there is an AI key }
+                      seen: { type: integer, nullable: true, description: 'When a key was last used, in milliseconds since 1970' }
+                      away: { type: boolean, description: True when that is over 10 minutes ago }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/agent/tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      tags: [Agent]
+      operationId: cancelTask
+      summary: Take a task back from Muse
+      responses:
+        '204': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/agent/inbox:
+    post:
+      tags: [Agent]
+      operationId: takeNews
+      summary: Take what an assistant such as Muse sent back
+      description: Each answer is handed out once, and is then part of the conversation.
+      responses:
+        '200':
+          description: New answers, oldest first, and how many tasks have none yet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [news, waiting]
+                properties:
+                  news:
+                    type: array
+                    items:
+                      type: object
+                      required: [text, sources]
+                      properties:
+                        text: { type: string }
+                        sources:
+                          type: array
+                          description: Files and notes the assistant made
+                          items:
+                            type: object
+                            required: [title, href]
+                            properties:
+                              title: { type: string }
+                              href: { type: string }
+                  waiting: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/agent/library:
+    post:
+      tags: [Agent]
+      operationId: readLibrary
+      summary: Read new and changed notes and files so that the agent can search them
+      description: Works for a limited time. Call again while remaining is above 0.
+      responses:
+        '200':
+          description: How many are still to be read
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [remaining]
+                properties:
+                  remaining: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/voice/listen:
+    post:
+      tags: [Agent]
+      operationId: listen
+      summary: Turn recorded speech into text. Understands Hindi, English and a mix.
+      requestBody:
+        required: true
+        content:
+          audio/*:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: The words. Empty when nothing was said.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/voice/speak:
+    post:
+      tags: [Agent]
+      operationId: speak
+      summary: Turn text into speech
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 1500 }
+      responses:
+        '200':
+          description: Mono 16-bit PCM at 24 kHz, streamed
+          content:
+            audio/l16:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/tree:
+    get:
+      tags: [Folders]
+      operationId: getTree
+      summary: List every folder, note and document, without note content
+      responses:
+        '200':
+          description: The whole file system as flat lists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folders, notes, files]
+                properties:
+                  folders:
+                    type: array
+                    items: { $ref: '#/components/schemas/Folder' }
+                  notes:
+                    type: array
+                    items: { $ref: '#/components/schemas/NoteMeta' }
+                  files:
+                    type: array
+                    description: PDFs and presentations in folders. Files inside a note are not listed.
+                    items: { $ref: '#/components/schemas/File' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/folders:
+    post:
+      tags: [Folders]
+      operationId: createFolder
+      summary: Create a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                parent_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/folders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Folders]
+      operationId: renameFolder
+      summary: Rename a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: Renamed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Folders]
+      operationId: deleteFolder
+      summary: Delete a folder with every folder and note inside it
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/notes:
+    post:
+      tags: [Notes]
+      operationId: createNote
+      summary: Create an empty note
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 500 }
+                folder_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/notes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Notes]
+      operationId: getNote
+      summary: Read a note with its content
+      responses:
+        '200':
+          description: The note
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Notes]
+      operationId: updateNote
+      summary: Save changes to a note
+      description: >-
+        Send only the fields that changed. When content is sent, content_version
+        must be the version the edit was based on; a stale version is refused
+        with 409 so that an old tab cannot overwrite newer text.
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title: { type: string, maxLength: 500 }
+                icon: { type: string, maxLength: 32, nullable: true }
+                cover_file_id: { type: string, format: uuid, nullable: true }
+                cover_preset: { type: string, nullable: true, description: Name of a built-in cover from lib/covers.ts }
+                folder_id: { type: string, format: uuid, nullable: true, description: Moves the note. Null is the top level. Moving is not an edit. }
+                content: { $ref: '#/components/schemas/Doc' }
+                content_version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Saved. Content is not echoed back.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The note's content changed since content_version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [Notes]
+      operationId: deleteNote
+      summary: Delete a note and the images only it used
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/files:
+    post:
+      tags: [Files]
+      operationId: registerFile
+      summary: Register an image, PDF or presentation already uploaded to storage
+      description: >-
+        The browser uploads straight to the private storage bucket at
+        "{user id}/{file id}", then calls this. Size and type are read from
+        storage, not from the request. Send note_id for a file inside a note, or
+        folder_id for a document in the file tree, where null is the top level.
+        PDF and .pptx files are replaced in storage by a compressed copy first,
+        so size can be smaller than what was uploaded. Repeating the call for a
+        registered file returns it unchanged.
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, name]
+              properties:
+                id: { type: string, format: uuid }
+                note_id: { type: string, format: uuid }
+                folder_id: { type: string, format: uuid, nullable: true }
+                name: { type: string, minLength: 1, maxLength: 300 }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/files/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Files]
+      operationId: getFile
+      summary: Redirect to a short-lived signed URL for the file
+      responses:
+        '302': { description: Redirect to storage }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Files]
+      operationId: updateFile
+      summary: Rename a document in the file tree or move it to another folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 300 }
+                folder_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Files]
+      operationId: deleteFile
+      summary: Delete a document from the file tree
+      description: The stored file is kept while a note still links to it.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/memory:
+    get:
+      tags: [Memory]
+      operationId: listMemory
+      summary: List daily memory, newest day first
+      parameters:
+        - name: before
+          in: query
+          description: Only days before this date, for paging
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Up to 30 days
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, has_more]
+                properties:
+                  has_more: { type: boolean }
+                  days:
+                    type: array
+                    items: { $ref: '#/components/schemas/Day' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    aiKey:
+      type: http
+      scheme: bearer
+      description: An AI key from Settings
+    session:
+      type: apiKey
+      in: cookie
+      name: sb-auth-token
+      description: Supabase session cookie. The real name carries the project ref, sb-{ref}-auth-token.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Timezone:
+      name: X-Timezone
+      in: header
+      description: IANA time zone that decides which day the change belongs to. UTC when missing or unknown.
+      schema: { type: string, example: Asia/Kolkata }
+  responses:
+    BadRequest:
+      description: The request is malformed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not signed in, or wrong credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotSetUp:
+      description: A key is missing on the server, or the service it is for cannot be reached
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: No such item
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    AiKey:
+      type: object
+      required: [id, name, created_at, last_used_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+    Profile:
+      type: object
+      required: [name, birth_date]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        birth_date: { type: string, format: date, description: Kept instead of an age so that the age stays right }
+        studying: { type: string, maxLength: 200, description: What you are studying }
+        goal: { type: string, maxLength: 500, description: What you are working toward }
+    Folder:
+      type: object
+      required: [id, parent_id, name]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+    NoteMeta:
+      type: object
+      required: [id, folder_id, title, icon, cover_file_id, cover_preset, content_version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        folder_id: { type: string, format: uuid, nullable: true }
+        title: { type: string }
+        icon: { type: string, nullable: true }
+        cover_file_id: { type: string, format: uuid, nullable: true }
+        cover_preset: { type: string, nullable: true }
+        content_version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Note:
+      allOf:
+        - $ref: '#/components/schemas/NoteMeta'
+        - type: object
+          required: [content]
+          properties:
+            content: { $ref: '#/components/schemas/Doc' }
+    Doc:
+      type: object
+      description: Editor document (ProseMirror JSON)
+      required: [type]
+      properties:
+        type: { type: string, enum: [doc] }
+        content:
+          type: array
+          items: { type: object }
+    File:
+      type: object
+      required: [id, folder_id, name, mime, size, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        folder_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        mime: { type: string }
+        size: { type: integer }
+        created_at: { type: string, format: date-time }
+    Day:
+      type: object
+      required: [day, activity]
+      properties:
+        day: { type: string, format: date }
+        activity:
+          type: array
+          items:
+            type: object
+            required: [id, kind, note_id, file_id, title, last_at]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [note_created, note_edited, file_added] }
+              note_id: { type: string, format: uuid, nullable: true }
+              file_id: { type: string, format: uuid, nullable: true }
+              title: { type: string }
+              last_at: { type: string, format: date-time }

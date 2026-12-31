@@ -1,0 +1,3 @@
+$kind: collection
+name: Pulsar API
+description: 'Runs in order. Creates a folder, a subfolder and notes, checks them, then deletes them. Needs a running app and the email and password of a Pulsar account.'

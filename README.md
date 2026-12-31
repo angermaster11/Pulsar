@@ -1,0 +1,108 @@
+# Pulsar
+
+Study notes and a record of every day you worked on them. One user. Next.js and Supabase, both on the free tier.
+
+## Set up (once)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor**, paste all of `supabase/migrations/0001_pulsar.sql`, and run it. Then do the same with `0002_account.sql`, `0003_cover_presets.sql`, `0004_ai_keys.sql`, `0005_pdfs.sql`, `0006_documents.sql` and `0007_agent.sql`, in that order.
+3. Copy `.env.example` to `.env` and fill in the project URL and the publishable key. For the agent on Home, also add a Groq key (free, no card, [console.groq.com](https://console.groq.com)) and a Deepgram key ([console.deepgram.com](https://console.deepgram.com), comes with free credit).
+4. Start the app, press **Get started**, then **Create your account**. Supabase emails you a confirmation link; open it in the same browser. To skip the email, turn off **Confirm email** under **Authentication > Sign In / Providers > Email** first.
+
+Only the first account can be created. The database refuses any other sign-up. If you put the app online, set its address under **Authentication > URL Configuration** so the email link opens there.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## Test each step
+
+| Step | Try this |
+| --- | --- |
+| Landing and login | Open `/`, press **Get started**, create your account, fill in your details, log out and log in again. Close the browser and come back: you are still logged in. Opening `/app/notes` while logged out sends you to the login page. |
+| Profile | Press the person icon at the top right to see and edit your details. |
+| Main screen | Switch between **Home**, **Notes** and **Memory**. Log out from **Settings**, the person icon at the top right. |
+| Notes | Make a folder, a folder inside it, and a note. Type `/` in the note. Add a cover and an icon. Reload: everything is still there. |
+| PDF and PowerPoint | Press the upload icon above the folders, or **Upload PDF or PPT** in a folder's menu. Click a file to read it, and turn pages with the ← and → keys; drag it to move it. In a note, type `/pdf` or `/ppt`. |
+| Robot outfit | In **Settings > Robot outfit**, pick clothes. Open **Home**: the robot wears them. The choice is kept in that browser. |
+| Agent | On **Home**, press the microphone or Space and ask in Hindi, English or a mix: "Hey Pulsar, aaj maine kya kya padha?" Stop talking and it answers aloud, then listens again. The robot listens, thinks and speaks along with you. Tap or press Space to interrupt. Tell it something about you, press **New chat**, and ask about it. |
+| Daily memory | Open **Memory**. Today lists the notes you created or edited and the images and files you added. |
+
+API tests, with the app running:
+
+```bash
+postman collection run "postman/collections/Pulsar API" \
+  -e postman/environments/local.environment.yaml \
+  --env-var "email=YOU" --env-var "password=YOUR_PASSWORD"
+```
+
+They create and delete their own folder and note, which stay listed as deleted in that day's memory.
+
+## The agent
+
+Home is a LangGraph agent on `openai/gpt-oss-120b` at Groq. For every message it decides itself whether to search your notes and files, read one further, look at what you did on some days, or look in its memory.
+
+- **Context.** Each request carries only your profile, the date, the six memories that fit best, a summary of the talk, and the last few messages.
+- **Short-term memory** is the current talk. It clears after 30 minutes without a message, or with **New chat**.
+- **Long-term memory** stays: exact facts (an exam date), lasting facts (what you find hard), and a summary of each talk. After every third exchange, when you say "yaad rakhna", and when a talk ends, `openai/gpt-oss-20b` picks what to keep. A fact is kept only when its words are found in what you said, and passwords and keys are never kept. Say "ye bhool jao" to remove one.
+- **Search** uses meaning and words. Notes and files are split into parts and given vectors by a small model that runs inside Pulsar, so this costs nothing. It is downloaded once, about 130 MB, to `.models`. New and changed notes are read when you open Home or ask something. Scanned PDFs and old `.ppt` files have no text to read.
+- **Voice** is Deepgram: Nova-3 multilingual listens and Rahul (`flux-rahul-hi`) speaks. The agent writes Hindi in Devanagari and English in Latin letters so that both are pronounced right; the screen shows it in Latin letters. The microphone is on only after you press it.
+- **Limits.** Groq's free tier allows 10 requests a minute and 100 a day for each model. One question takes one to three. When the large model is used up, the small one answers. Deepgram uses up its credit by minutes heard and characters spoken; turn the voice off next to the text field to save it.
+
+## Connect an AI assistant
+
+Pulsar is an MCP server at `/api/mcp` (streamable HTTP). An assistant can list, search and read notes, read daily memory, create folders and notes, add to a note, replace a note's text, and add and read PDF and PowerPoint files. It cannot delete anything.
+
+Files do not travel through MCP itself. The assistant asks for an upload address, sends the file there with an HTTP PUT, and then files it in a folder or note. That needs an assistant that can send HTTP requests, for example from a code tool.
+
+1. Assistants that run in the cloud, such as Meta's Muse, cannot reach `localhost`. Put Pulsar online first: run `npx vercel`, add the variables from `.env` to the Vercel project, then run `npx vercel --prod`. Set the new address as **Site URL** under **Authentication > URL Configuration** in Supabase.
+2. On the online copy, open **Settings > Muse and AI assistants**, and create a key. Copy it; it is shown once. For another assistant than Muse, use **Keys and other assistants** there.
+3. Give the assistant the server address and the key. The key goes in the header `Authorization: Bearer <key>`.
+
+Revoke a key in the same place to cut the assistant off at once.
+
+### Give work to Muse by voice
+
+Say to Pulsar "Muse ko bolo iska ek PDF bana de", "Muse se pucho aaj kitne tasks hain" or "Muse ko bolo kal 8 baje reminder de". Pulsar hands the task over and tells you the answer when it comes. A PDF lands in your files.
+
+Nobody can call Muse from outside, so tasks wait in `assistant_tasks` until Muse looks. To make it look:
+
+1. Run `supabase/migrations/0008_assistant_tasks.sql`, and put Pulsar online (see step 1 above).
+2. Follow the three steps in **Settings > Muse and AI assistants**: create a key, copy the message, send it to Muse. It sets up a script that asks `/api/mcp/tasks` every minute and wakes Muse only when there is work.
+
+Press **Waiting for Muse** on Home to see where each task is, whether Muse is looking, and to cancel one.
+
+An answer takes a few minutes and is told while Home is open, or the next time you open it. Muse's hooks are not in Meta's documentation, so they may change. Without them, a recurring task in Muse does the same with a longer wait.
+
+## Good to know
+
+- Supabase pauses free projects after about a week without use. Your data is kept; press **Resume** in the dashboard.
+- Free projects have no automatic backups.
+- Images can be up to 10 MB each and PDF and PowerPoint files up to 50 MB. The free tier holds 1 GB in total.
+- PDF and `.pptx` files are made smaller on upload: pictures are scaled to at most 2000 pixels and saved as JPEG. The original is not kept. Old `.ppt` files, locked or signed files, and files that would not get at least 10% smaller are stored as they are.
+- Slides can look slightly different from PowerPoint, mostly when a font is missing on the computer. Animations do not play, and old `.ppt` files can only be downloaded.
+- A file deleted from its folder stays in storage while a note still links to it.
+- Add a tab: one line in `TABS` in `components/top-bar.tsx`, and a folder under `app/app`.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `app/api` | API routes. The contract is `postman/specs/pulsar.openapi.yaml`. |
+| `lib/agent` | The agent: `graph.ts` (the LangGraph loop), `prompt.ts`, `tools.ts`, `memory.ts`, `library.ts` with `extract.ts` and `embed.ts` (reading notes and files for search), `models.ts` |
+| `components/agent.tsx`, `lib/voice.ts`, `lib/deepgram.ts` | Home, the microphone and speaker, and speech in and out |
+| `components/companion.tsx` | The robot on Home: a pose, colour and face for each state, moved by the sound of the voice |
+| `components/outfits.ts`, `outfit-picker.tsx` | What the robot can wear, and choosing it in Settings. A new outfit is one entry in `OUTFITS`. |
+| `lib/hinglish.ts` | Shows Devanagari in Latin letters |
+| `lib/note-saver.ts` | Auto-save: queue, retry, and protection against an old tab overwriting newer text |
+| `components/editor.tsx`, `slash-commands.tsx` | The editor and its commands |
+| `components/pdf-viewer.tsx`, `ppt-viewer.tsx` | The readers, built on PDF.js and pptx-renderer. Files are drawn in the browser. `npm install` copies its assets to `public/pdfjs`. |
+| `lib/register-file.ts`, `lib/compress.ts` | Recording an upload and making it smaller, for the app and for AI assistants |
+| `lib/assistant.ts`, `app/api/mcp/tasks`, `app/api/agent/inbox` | Tasks for Muse: whether there are any, and the answers |
+| `lib/mcp.ts`, `lib/markdown.ts` | Tools for AI assistants, and the Markdown they read and write |
+| `supabase/migrations` | Tables, daily memory triggers, access rules, storage bucket |

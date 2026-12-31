@@ -1,0 +1,13 @@
+{
+  "name": "pulsar-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Android app. It opens the Pulsar that runs on Vercel.",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

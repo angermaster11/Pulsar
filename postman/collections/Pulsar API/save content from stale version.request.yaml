@@ -1,0 +1,35 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{note}}'
+order: 13000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "old tab"
+              }
+            ]
+          }
+        ]
+      },
+      "content_version": 1
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('explains the error', () => pm.expect(pm.response.json().error).to.be.a('string'));

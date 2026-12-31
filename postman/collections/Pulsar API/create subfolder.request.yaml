@@ -1,0 +1,23 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/folders'
+order: 8000
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "name": "Inside",
+      "parent_id": "{{folder}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.collectionVariables.set('subfolder', pm.response.json().id);
+      pm.test('is inside the folder', () => pm.expect(pm.response.json().parent_id).to.eql(pm.collectionVariables.get('folder')));

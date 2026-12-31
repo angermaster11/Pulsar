@@ -1,0 +1,17 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{note}}'
+order: 16600
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    { "folder_id": "{{subfolder}}" }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('is in the folder', () => pm.expect(pm.response.json().folder_id).to.eql(pm.collectionVariables.get('subfolder')));
