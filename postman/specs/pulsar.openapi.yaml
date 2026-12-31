@@ -17,6 +17,8 @@ tags:
     description: Access for AI assistants
   - name: Agent
     description: The voice agent on the home page
+  - name: Teach
+    description: Lessons drawn on a blackboard
   - name: Folders
     description: Folder tree
   - name: Notes
@@ -397,6 +399,186 @@ paths:
                 properties:
                   remaining: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/teach:
+    post:
+      tags: [Teach]
+      operationId: planLesson
+      summary: Plan a lesson, scene by scene
+      description: >-
+        The teacher knows what earlier lessons taught. The lesson comes as a stream of JSON objects, one per line,
+        while it is being planned: {"type":"topic","topic","scenes"} with the number of
+        scenes to expect, {"type":"scene","scene"} for each one (see Scene), and at the
+        end {"type":"done","id"} with the id of the lesson in the history, or "problem"
+        when it could not be kept, or {"type":"error","error"}. An error can come after some scenes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ask]
+              properties:
+                ask: { type: string, minLength: 1, maxLength: 1000, description: What to teach, in the user's words }
+      responses:
+        '200':
+          description: The stream
+          content:
+            application/x-ndjson:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/teach/answer:
+    post:
+      tags: [Teach]
+      operationId: checkAnswer
+      summary: Check an answer, and explain again with another example when it is wrong
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic, narration, question, expected, answer]
+              properties:
+                topic: { type: string, minLength: 1, maxLength: 200 }
+                narration: { type: string, minLength: 1, maxLength: 1500, description: What the scene said }
+                question: { type: string, minLength: 1, maxLength: 600 }
+                expected: { type: string, minLength: 1, maxLength: 600 }
+                answer: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200':
+          description: The verdict
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [correct, reply, scene]
+                properties:
+                  correct: { type: boolean }
+                  reply: { type: string, description: What the teacher says }
+                  scene:
+                    allOf: [{ $ref: '#/components/schemas/Scene' }]
+                    nullable: true
+                    description: The new explanation. Null when the answer was right.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/Busy' }
+        '502': { $ref: '#/components/responses/NoAnswer' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/teach/note:
+    post:
+      tags: [Teach]
+      operationId: saveLesson
+      summary: Save a summary of a lesson as a note, and remember that it was studied today
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic, points, questions]
+              properties:
+                lesson_id: { type: string, format: uuid, nullable: true, description: The lesson in the history that the note belongs to }
+                topic: { type: string, minLength: 1, maxLength: 200 }
+                points:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items: { type: string, minLength: 1, maxLength: 600 }
+                questions:
+                  type: array
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [question, answer]
+                    properties:
+                      question: { type: string, minLength: 1, maxLength: 600 }
+                      answer: { type: string, minLength: 1, maxLength: 600 }
+      responses:
+        '201':
+          description: The new note
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteMeta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/teach/lessons:
+    get:
+      tags: [Teach]
+      operationId: listLessons
+      summary: The last 100 lessons, the one seen last first
+      responses:
+        '200':
+          description: Lessons without their scenes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lessons]
+                properties:
+                  lessons:
+                    type: array
+                    items: { $ref: '#/components/schemas/PastLesson' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+  /api/teach/lessons/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Teach]
+      operationId: getLesson
+      summary: One lesson with its scenes
+      responses:
+        '200':
+          description: The lesson
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PastLesson'
+                  - type: object
+                    required: [scenes]
+                    properties:
+                      scenes:
+                        type: array
+                        items: { $ref: '#/components/schemas/Scene' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Teach]
+      operationId: keepPlace
+      summary: Note down how far the lesson was seen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [position]
+              properties:
+                position: { type: integer, minimum: 0, maximum: 1000, description: The scene to go on with, from 0 }
+                scenes:
+                  type: array
+                  minItems: 1
+                  maxItems: 60
+                  description: All scenes, when one was added after a wrong answer
+                  items: { $ref: '#/components/schemas/Scene' }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Teach]
+      operationId: deleteLesson
+      summary: Delete a lesson from the history. Its note stays.
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/voice/listen:
     post:
       tags: [Agent]
@@ -754,6 +936,16 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    Busy:
+      description: The language model's free limit is used up for now
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NoAnswer:
+      description: The language model gave nothing that can be used
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     NotFound:
       description: No such item
       content:
@@ -781,6 +973,44 @@ components:
         birth_date: { type: string, format: date, description: Kept instead of an age so that the age stays right }
         studying: { type: string, maxLength: 200, description: What you are studying }
         goal: { type: string, maxLength: 500, description: What you are working toward }
+    PastLesson:
+      type: object
+      required: [id, topic, total, position, note_id, seen_at]
+      properties:
+        id: { type: string, format: uuid }
+        topic: { type: string }
+        total: { type: integer, description: How many scenes it has }
+        position: { type: integer, description: The scene to go on with, from 0. Finished when it is total. }
+        note_id: { type: string, format: uuid, nullable: true }
+        seen_at: { type: string, format: date-time }
+    Scene:
+      type: object
+      required: [point, narration, board, draw, question, answer]
+      properties:
+        point: { type: string, description: What to remember, for the note }
+        narration: { type: string, description: What the teacher says }
+        board: { type: string, enum: [clear, keep], description: Wipe the board first, or leave the last drawing on it faintly }
+        question: { type: string, description: Asked after the scene. Empty when there is none. }
+        answer: { type: string, description: What a right answer says }
+        draw:
+          type: array
+          items: { $ref: '#/components/schemas/Drawing' }
+    Drawing:
+      type: object
+      description: One shape on a board of 100 by 60
+      required: [type, x, y, x2, y2, size, waves, color, text, animate, line]
+      properties:
+        type: { type: string, enum: [circle, box, arrow, wave, line, label, atom, wall, source] }
+        x: { type: number }
+        y: { type: number }
+        x2: { type: number, description: Where an arrow, wave or line ends, or where a moving shape goes }
+        y2: { type: number }
+        size: { type: number }
+        waves: { type: number, description: How many wavelengths a wave shows }
+        color: { type: string, enum: [white, orange, blue, green, yellow, red] }
+        text: { type: string }
+        animate: { type: string, enum: [draw, move, pulse] }
+        line: { type: integer, description: The sentence of the narration during which it is drawn, from 1 }
     Folder:
       type: object
       required: [id, parent_id, name]
@@ -839,7 +1069,7 @@ components:
             required: [id, kind, note_id, file_id, title, last_at]
             properties:
               id: { type: string, format: uuid }
-              kind: { type: string, enum: [note_created, note_edited, file_added] }
+              kind: { type: string, enum: [topic_studied, note_created, note_edited, file_added], description: topic_studied is a note saved from a lesson }
               note_id: { type: string, format: uuid, nullable: true }
               file_id: { type: string, format: uuid, nullable: true }
               title: { type: string }

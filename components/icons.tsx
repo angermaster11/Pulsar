@@ -43,3 +43,7 @@ export const SendIcon = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 export const SoundIcon = icon(<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />);
 export const MutedIcon = icon(<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" />);
 export const NewChatIcon = icon(<><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.6-2.6A7.5 7.5 0 0 1 12.5 4" /><path d="M18 3v6M15 6h6" /></>);
+export const PauseIcon = icon(<path d="M9 6v12M15 6v12" strokeWidth="2.6" />);
+export const PlayIcon = icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />);
+export const ReplayIcon = icon(<path d="M5 12a7 7 0 1 0 2.3-5.2M5 4v4h4" />);
+export const NextIcon = icon(<path d="M6 6v12l9-6zM18.5 6v12" />);

@@ -186,7 +186,8 @@ export class Speaker {
 
   level = () => (this.stopping.signal.aborted ? 0 : Math.min(1, this.measure() * 5));
 
-  say(text: string) {
+  /** onHeard is called when this text begins to sound. */
+  say(text: string, onHeard?: () => void) {
     const words = speakable(text);
     if (!/[\p{L}\p{N}]/u.test(words)) return;
     const { signal } = this.stopping;
@@ -199,7 +200,7 @@ export class Speaker {
     this.previous = audio.catch(() => {});
     this.queue = this.queue.then(async () => {
       try {
-        await this.play(await audio);
+        await this.play(await audio, onHeard);
       } catch (error) {
         if (signal.aborted) return;
         this.stop();
@@ -208,8 +209,25 @@ export class Speaker {
     });
   }
 
-  private async play(response: Response) {
+  /** Calls back when the sound has come this far. Waits along while it is paused. */
+  private async whenAt(time: number, then: () => void) {
+    while (!this.stopping.signal.aborted && this.context.currentTime < time) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+    if (!this.stopping.signal.aborted) then();
+  }
+
+  pause() {
+    if (!this.stopping.signal.aborted) void this.context.suspend();
+  }
+
+  resume() {
+    if (!this.stopping.signal.aborted) void this.context.resume();
+  }
+
+  private async play(response: Response, onHeard?: () => void) {
     const reader = response.body!.getReader();
+    let first = true;
     let left = new Uint8Array(0);
     for (;;) {
       const { done, value } = await reader.read();
@@ -235,6 +253,8 @@ export class Speaker {
         // case the next ones are slow.
         const at = Math.max(this.endsAt, this.context.currentTime + 0.15);
         source.start(at);
+        if (first && onHeard) void this.whenAt(at, onHeard);
+        first = false;
         if (!this.endsAt) setTimeout(this.onStart, (at - this.context.currentTime) * 1000);
         this.endsAt = at + buffer.duration;
       }

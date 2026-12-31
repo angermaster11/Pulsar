@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ask, type Source } from "@/lib/ask-agent";
 import { api } from "@/lib/client";
 import { toHinglish } from "@/lib/hinglish";
+import { teachRequest } from "@/lib/lesson";
 import { phone } from "@/lib/phone";
 import { Recording, Speaker, takeSentences, transcribe } from "@/lib/voice";
 import { AgentTalk, type Exchange } from "./agent-talk";
@@ -53,6 +55,7 @@ export function Agent({ name }: { name: string }) {
   /** Came in while you were talking. Told when that is over. */
   const heldNews = useRef<News[]>([]);
 
+  const router = useRouter();
   const talking = (talk?.length ?? 0) > 0;
   const ready = talk !== null;
 
@@ -115,6 +118,13 @@ export function Agent({ name }: { name: string }) {
   useEffect(() => () => void stop(), [stop]);
 
   const answer = useCallback(async (said: string, byVoice: boolean, signal: AbortSignal) => {
+    // "/teach …", "teach mode on karo" and "mujhe … samjhao" open the blackboard.
+    const topic = teachRequest(said);
+    if (topic !== null) {
+      stop();
+      const query = new URLSearchParams({ ...(topic && { ask: topic.slice(0, 1000) }), ...(byVoice && { voice: "1" }) });
+      return router.push(`/app/teach?${query}`);
+    }
     const patch = (change: (now: Exchange) => Partial<Exchange>) =>
       setTalk((now) => now && now.map((item, i) => (i === now.length - 1 ? { ...item, ...change(item) } : item)));
     setProblem("");
@@ -163,7 +173,7 @@ export function Agent({ name }: { name: string }) {
     setState("idle");
     // A spoken question is a conversation: listen for what comes next.
     if (byVoice && voice) void listenRef.current();
-  }, [stop]);
+  }, [stop, router]);
 
   const listen = useCallback(async () => {
     const signal = stop();

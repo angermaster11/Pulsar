@@ -9,6 +9,7 @@ import { NoteSearch } from "./note-search";
 // Add later tabs here, each with its own folder under app/app.
 const TABS = [
   { href: "/app/home", label: "Home" },
+  { href: "/app/teach", label: "Teach" },
   { href: "/app/notes", label: "Notes" },
   { href: "/app/memory", label: "Memory" },
 ];

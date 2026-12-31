@@ -5,7 +5,7 @@ Study notes and a record of every day you worked on them. One user. Next.js and 
 ## Set up (once)
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor**, paste all of `supabase/migrations/0001_pulsar.sql`, and run it. Then do the same with `0002_account.sql`, `0003_cover_presets.sql`, `0004_ai_keys.sql`, `0005_pdfs.sql`, `0006_documents.sql`, `0007_agent.sql`, `0008_assistant_tasks.sql` and `0009_one_confirmed_account.sql`, in that order.
+2. Open **SQL Editor**, paste all of `supabase/migrations/0001_pulsar.sql`, and run it. Then do the same with `0002_account.sql`, `0003_cover_presets.sql`, `0004_ai_keys.sql`, `0005_pdfs.sql`, `0006_documents.sql`, `0007_agent.sql`, `0008_assistant_tasks.sql`, `0009_one_confirmed_account.sql` and `0010_lessons.sql`, in that order.
 3. Copy `.env.example` to `.env` and fill in the project URL and the publishable key. For the agent on Home, also add a Groq key (free, no card, [console.groq.com](https://console.groq.com)) and a Deepgram key ([console.deepgram.com](https://console.deepgram.com), comes with free credit).
 4. Start the app, press **Get started**, then **Create your account**. Supabase emails you a confirmation link; open it in the same browser. To skip the email, turn off **Confirm email** under **Authentication > Sign In / Providers > Email** first.
 
@@ -31,6 +31,7 @@ Open http://localhost:3000.
 | PDF and PowerPoint | Press the upload icon above the folders, or **Upload PDF or PPT** in a folder's menu. Click a file to read it, and turn pages with the ← and → keys; drag it to move it. In a note, type `/pdf` or `/ppt`. |
 | Robot outfit | In **Settings > Robot outfit**, pick clothes. Open **Home**: the robot wears them. The choice is kept in that browser. |
 | Agent | On **Home**, press the microphone or Space and ask in Hindi, English or a mix: "Hey Pulsar, aaj maine kya kya padha?" Stop talking and it answers aloud, then listens again. The robot listens, thinks and speaks along with you. Tap or press Space to interrupt. Tell it something about you, press **New chat**, and ask about it. |
+| Teach mode | On **Home**, type `/teach wavelength`, or say "teach mode on karo" or "mujhe wavelength samjhao". Watch a scene, then try **Pause** (Space), **Replay scene** and **Next scene** (→). Answer a question wrongly: it explains again with another example. At the end say "haan": the summary is in your notes, and **Memory** lists it under **Topics studied**. |
 | Daily memory | Open **Memory**. Today lists the notes you created or edited and the images and files you added. |
 
 API tests, with the app running:
@@ -53,6 +54,18 @@ Home is a LangGraph agent on `openai/gpt-oss-120b` at Groq. For every message it
 - **Search** uses meaning and words. Notes and files are split into parts and given vectors by a small model that runs inside Pulsar, so this costs nothing. It is downloaded once, about 130 MB, to `.models`. New and changed notes are read when you open Home or ask something. Scanned PDFs and old `.ppt` files have no text to read.
 - **Voice** is Deepgram: Nova-3 multilingual listens and Rahul (`flux-rahul-hi`) speaks. The agent writes Hindi in Devanagari and English in Latin letters so that both are pronounced right; the screen shows it in Latin letters. The microphone is on only after you press it.
 - **Limits.** Groq's free tier allows 10 requests a minute and 100 a day for each model. One question takes one to three. When the large model is used up, the small one answers. Deepgram uses up its credit by minutes heard and characters spoken; turn the voice off next to the text field to save it.
+
+## Teach mode
+
+`/teach`, "teach mode on karo" and "mujhe … samjhao" on Home open the blackboard; so does the **Teach** tab. "Mujhe mere notes se … samjhao" stays in the chat, which can read your notes.
+
+- **The plan.** Kimi K3 at Fireworks plans five scenes and sends each one as soon as it is written, so the first begins while the rest is still being planned: each with what to say, what to draw during each sentence, and a question after scenes 2 and 5. It only names shapes and places. The browser draws them.
+- **Another model.** Set `FIREWORKS_MODEL` in `.env`. Without `FIREWORKS_API_KEY`, or when Fireworks fails, Groq's `gpt-oss-120b` teaches. It is less careful.
+- **Voice.** The same as on Home. Each drawing starts when its sentence is heard. If Deepgram fails, the lesson goes on in writing.
+- **Answers** are checked by the same model. A wrong one adds a scene with another example, and the question comes again.
+- **Saving** makes a note at the top level with the key points and the questions, and a memory, so that "aaj maine kya padha?" knows about it. - **History.** Every lesson is kept with its scenes, and listed on the empty board: press **All lessons**. Opening one shows what it taught and plays it from any scene. That asks no language model, only the voice. It goes on where you stopped. Lessons need `0010_lessons.sql`; without it teach mode works, but forgets.
+- **What you know already.** A new lesson gets the topics of your last 12 lessons, and of the last 4 also what they taught and which questions you got wrong. So it builds on them, and "aur batao" goes on from the last one.
+- What it teaches comes from the model and not from your notes, so check what matters.
 
 ## Connect an AI assistant
 
@@ -119,6 +132,8 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 | `lib/agent` | The agent: `graph.ts` (the LangGraph loop), `prompt.ts`, `library-tools.ts` (looking things up), `muse-tools.ts` (work for Muse), `memory.ts`, `library.ts` with `extract.ts` and `embed.ts` (reading notes and files for search), `models.ts` |
 | `components/agent.tsx`, `agent-talk.tsx`, `lib/ask-agent.ts`, `lib/voice.ts`, `lib/deepgram.ts` | Home, the conversation, the microphone and speaker, and speech in and out |
 | `components/companion.tsx`, `companion-drawing.ts` | The robot on Home, moved by the sound of the voice, and its pose, colour and face for each state |
+| `components/teach.tsx`, `board.tsx`, `lib/lesson.ts`, `lib/board-layout.ts` | Teach mode: running a lesson, the chalk shapes, what a lesson is made of and which words open it, and where the words on the board go |
+| `lib/agent/teacher.ts`, `fireworks.ts`, `app/api/teach` | Planning a lesson and checking answers |
 | `components/file-tree` | The folders at the side: the tree, its menu and its dialogs |
 | `components/outfits.ts`, `outfit-picker.tsx` | What the robot can wear, and choosing it in Settings. A new outfit is one entry in `OUTFITS`. |
 | `lib/hinglish.ts` | Shows Devanagari in Latin letters |

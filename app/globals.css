@@ -442,7 +442,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
 @media (max-width: 560px) {
   .top-bar { flex-wrap: wrap; gap: 10px; }
   .tabs { margin-right: auto; }
-  .tab { padding-inline: 12px; }
+  .tab { padding-inline: 9px; font-size: 13px; }
   .search { order: 1; flex: 1 0 100%; }
   .search input { font-size: 16px; }
 }

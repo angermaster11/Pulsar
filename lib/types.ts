@@ -39,7 +39,7 @@ export type AiKey = { id: string; name: string; created_at: string; last_used_at
 
 export type Activity = {
   id: string;
-  kind: "note_created" | "note_edited" | "file_added";
+  kind: "topic_studied" | "note_created" | "note_edited" | "file_added";
   note_id: string | null;
   file_id: string | null;
   title: string;

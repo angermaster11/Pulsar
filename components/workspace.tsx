@@ -19,6 +19,8 @@ type Workspace = {
   renameFolder: (id: string, name: string) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
   createNote: (folderId: string | null) => Promise<NoteMeta>;
+  /** Shows a note that the server made. */
+  addNote: (note: NoteMeta) => void;
   editNote: (id: string, patch: NotePatch) => void;
   /** Moves a note into a folder, or to the top level when folderId is null. */
   moveNote: (id: string, folderId: string | null) => Promise<void>;
@@ -156,6 +158,10 @@ export function WorkspaceProvider({
         });
         setNotes((all) => [...all, meta]);
         return meta;
+      },
+      addNote(note) {
+        changes.current++;
+        setNotes((all) => [...all.filter(({ id }) => id !== note.id), note]);
       },
       editNote(id, patch) {
         changes.current++;

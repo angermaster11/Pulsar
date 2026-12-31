@@ -31,6 +31,7 @@ It is a personal app: one copy, one account, your own database. It is built to r
 | **PDF and PowerPoint** | Upload, read and place them inside notes. Files are made smaller on the way in. |
 | **Daily memory** | Every day lists the notes you wrote and changed and the files you added, without you doing anything. |
 | **Voice agent** | Ask in Hindi, English or a mix. It searches your notes, files and days, and remembers what you tell it. |
+| **Teach mode** | Type `/teach` or say "mujhe X samjhao". It explains on a blackboard that draws itself, scene by scene, and asks you questions. Every lesson is kept: play it again, or go on where you stopped. |
 | **AI assistants** | A built-in MCP server lets assistants read and add to your notes. They cannot delete anything. |
 | **Android app** | The same Pulsar on your phone, with a notification when an assistant finishes a task. |
 
@@ -70,7 +71,7 @@ npm install
 cp .env.example .env
 ```
 
-**2. Create the tables.** In the Supabase **SQL Editor**, run every file in [`supabase/migrations`](supabase/migrations), from `0001` to `0009`, in order.
+**2. Create the tables.** In the Supabase **SQL Editor**, run every file in [`supabase/migrations`](supabase/migrations), from `0001` to `0010`, in order.
 
 **3. Fill in `.env`.** Remove the `#` in front of the two Supabase lines.
 
@@ -79,6 +80,7 @@ cp .env.example .env
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > Data API | Everything |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase > Project Settings > API Keys | Everything |
 | `GROQ_API_KEY` | Groq console > API Keys | The agent |
+| `FIREWORKS_API_KEY` | Fireworks > API Keys | The teacher in teach mode. Without it Groq teaches |
 | `DEEPGRAM_API_KEY` | Deepgram console > API Keys | Its ears and voice |
 
 **4. Start it**

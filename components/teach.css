@@ -1,0 +1,100 @@
+/* Teach mode: a blackboard, what the teacher says, and the controls. */
+
+.teach { --chalk: #f3f1e9; --orange: #ffb067; --blue: #8cc8ff; --green: #86e3a8; --yellow: #ffe07a; --red: #ff8b86; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding: 0 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; }
+.teach-head { display: flex; align-items: center; gap: 16px; width: min(1080px, 100%); min-height: 40px; margin-inline: auto; }
+.teach-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.teach-leave { display: flex; flex: none; gap: 6px; margin-left: auto; }
+.teach-steps { display: flex; flex: none; gap: 5px; margin-right: auto; }
+.teach-steps li { width: 18px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.16); transition: background 0.3s; }
+.teach-steps li[data-state="done"] { background: rgb(255 255 255 / 0.55); }
+.teach-steps li[data-state="now"] { background: var(--orange); }
+
+.teach-stage { display: grid; place-items: center; align-content: center; min-height: 0; padding: 10px 0; container-type: size; }
+.teach-frame { position: relative; width: min(1080px, 100cqw, 100cqh * 100 / 60); aspect-ratio: 100 / 60; border-radius: 14px; background: #000; border: 1px solid rgb(255 255 255 / 0.2); overflow: hidden; }
+.board { display: block; width: 100%; height: 100%; }
+.teach-over { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; text-align: center; }
+.teach-over h2, .teach-over .teach-busy { font-family: var(--font-chalk), cursive; font-weight: 400; letter-spacing: 0; color: var(--chalk); }
+.teach-over h2 { font-size: clamp(24px, 4.4vw, 46px); line-height: 1.2; }
+.teach-over p { max-width: 44ch; color: var(--text-2); }
+.teach-busy { font-size: clamp(20px, 3vw, 30px); }
+.teach-busy svg { display: block; width: min(260px, 60%); margin: 0 auto 10px; stroke: var(--chalk); }
+.teach-busy path { stroke-dasharray: 0.35 0.65; animation: teach-busy 1.8s linear infinite; }
+@keyframes teach-busy { from { stroke-dashoffset: 1; } }
+
+/* Chalk. Without its animation every stroke is complete, which is how old ones stay. */
+.board { color: var(--chalk); }
+.board [data-color="orange"] { color: var(--orange); }
+.board [data-color="blue"] { color: var(--blue); }
+.board [data-color="green"] { color: var(--green); }
+.board [data-color="yellow"] { color: var(--yellow); }
+.board [data-color="red"] { color: var(--red); }
+.board path { fill: none; stroke: currentColor; stroke-width: 0.5; stroke-linecap: round; stroke-linejoin: round; }
+.chalk { stroke-dasharray: 1; animation: chalk var(--time) ease-in-out var(--delay) backwards; }
+@keyframes chalk { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+.board .chalk-dust { stroke-width: 0.2; stroke-opacity: 0.5; }
+.board .chalk[data-thin="true"] { stroke-width: 0.3; stroke-opacity: 0.7; }
+.chalk-fill { fill: currentColor; animation: chalk-show var(--time) ease-out var(--delay) backwards; }
+@keyframes chalk-show { from { opacity: 0; } }
+.chalk-text { fill: currentColor; font-family: var(--font-chalk), cursive; }
+.chalk-text tspan { animation: chalk-letter var(--time) linear var(--delay) backwards; }
+@keyframes chalk-letter { from { fill-opacity: 0; } }
+.chalk-move { transform: translate(var(--dx), var(--dy)); animation: chalk-move var(--time) cubic-bezier(0.5, 0, 0.6, 1) var(--delay) backwards; }
+@keyframes chalk-move { from { transform: none; } }
+.chalk-pulse { animation: chalk-pulse var(--time) ease-in-out var(--delay) infinite; }
+@keyframes chalk-pulse { 50% { transform: scale(1.09); opacity: 0.65; } }
+.wave-door { animation: wave-door var(--time) linear var(--delay) backwards; }
+@keyframes wave-door { from { transform: scaleX(0); } }
+.wave-line { animation: wave-line var(--time) linear infinite; }
+@keyframes wave-line { to { transform: translateX(calc(-1 * var(--one))); } }
+.electrons { animation: electrons var(--time) linear infinite; }
+.electrons[data-back="true"] { animation-direction: reverse; }
+@keyframes electrons { to { transform: rotate(360deg); } }
+.electron { color: var(--blue); }
+.glow { fill-opacity: 0.2; }
+.tint { fill-opacity: 0.14; }
+.bricks { color: var(--red); }
+.rays { animation: rays 1.6s ease-in-out infinite; }
+@keyframes rays { 50% { opacity: 0.45; } }
+.board-old { opacity: 0.26; }
+.board-old, .board-old * { animation: none; }
+.board[data-paused="true"] * { animation-play-state: paused; }
+
+.teach-dock { display: grid; justify-items: center; gap: 12px; width: min(820px, 100%); margin-inline: auto; }
+.teach-says { min-height: 84px; font-size: clamp(16px, 1.7vw, 19px); line-height: 1.5; text-align: center; text-wrap: pretty; color: var(--text-3); }
+.teach-says span { transition: color 0.3s; }
+.teach-says span[data-now="true"] { color: var(--text); }
+.teach-says strong { display: block; font-size: 1.08em; font-weight: 600; color: var(--orange); }
+.teach-controls, .teach-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.teach-controls .button, .teach-choices .button { min-height: 44px; gap: 8px; }
+.teach-controls .icon-button { width: 44px; height: 44px; border-radius: 50%; }
+.teach .agent-bar .agent-main[data-on="true"] { background: #7ef0d0; box-shadow: 0 0 0 6px rgb(126 240 208 / 0.18); }
+
+@media (max-width: 560px) {
+  .teach { padding-inline: 10px; }
+  .teach-steps li { width: 10px; }
+  .teach-head { gap: 10px; }
+  .teach-says { min-height: 120px; }
+  .teach-controls .button { padding-inline: 14px; }
+}
+.teach .agent-problem:empty { display: none; }
+
+/* Earlier lessons, on the empty board. */
+.teach-over:has(.lessons) { grid-template-columns: minmax(0, 720px); align-content: start; justify-items: stretch; padding: clamp(14px, 3cqw, 30px); overflow-y: auto; }
+.lessons h3 { margin-bottom: 6px; font-size: 14px; color: var(--text-2); text-align: left; }
+.lessons li { display: flex; align-items: center; border-top: 1px solid var(--line); }
+.lesson-open { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; min-width: 0; min-height: 44px; padding: 10px 4px; text-align: left; }
+.lessons li strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.lesson-open:hover strong { color: var(--orange); }
+.lessons li span { flex: none; font-size: 13px; color: var(--text-3); }
+.lesson-delete { flex: none; min-width: 40px; min-height: 44px; padding: 0 8px; font-size: 13px; color: var(--text-3); }
+.lesson-delete:hover { color: var(--danger); }
+.lesson-problem { font-size: 13px; }
+.teach-over:has(.recap) { align-content: safe center; overflow-y: auto; }
+.recap { width: min(640px, 100%); text-align: left; }
+.recap button { display: flex; gap: 12px; width: 100%; min-height: 40px; padding: 7px 8px; border-radius: 9px; text-align: left; color: #d3dae4; }
+.recap button:hover { background: var(--glass-hover); color: var(--text); }
+.recap button b { color: var(--orange); }
+.teach-over:has(.lessons) > p { display: none; }
+@media (max-width: 560px) {
+  .teach-frame[data-list="true"] { height: 100cqh; aspect-ratio: auto; }
+}

@@ -89,6 +89,19 @@ export async function learnFrom(supabase: SupabaseClient, ids: string[], timezon
   for (const id of ids) await learn(supabase, id, timezone, 2);
 }
 
+/** The key of the memory of a lesson starts with this and ends with the id of its note. */
+export const LESSON = "lesson:";
+
+/** Notes down that a topic was studied today in teach mode. */
+export async function rememberLesson(supabase: SupabaseClient, noteId: string, topic: string, points: string[]) {
+  const content = `The user studied "${topic}" in teach mode, where Pulsar explained it on the board: ${points.join(" ")}`.slice(0, 1200);
+  const [embedding] = await embedTexts([content]);
+  const { error } = await supabase.rpc("save_agent_memory", {
+    p_kind: "episodic", p_key: LESSON + noteId, p_content: content, p_importance: 2, p_embedding: embedding,
+  });
+  if (error) throw error;
+}
+
 const Learned = z.object({
   summary: z.string(),
   memories: z.array(

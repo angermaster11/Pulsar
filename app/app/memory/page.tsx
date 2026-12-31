@@ -8,6 +8,7 @@ import { viewerPath } from "@/lib/files";
 import type { Activity, Day } from "@/lib/types";
 
 const GROUPS: { kind: Activity["kind"]; label: string }[] = [
+  { kind: "topic_studied", label: "Topics studied" },
   { kind: "note_created", label: "Notes created" },
   { kind: "note_edited", label: "Notes edited" },
   { kind: "file_added", label: "Files added" },

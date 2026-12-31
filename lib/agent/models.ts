@@ -23,6 +23,8 @@ const groq = (model: string, maxTokens: number, temperature: number) =>
 
 /** In the order to try them. The small one takes over when the main one is used up. */
 export const talkers = () => [groq(MAIN, 1400, 0.3), groq(SMALL, 1400, 0.3)];
+/** Plans lessons and checks answers. Groq counts maxTokens and the question against 8,000 a minute. */
+export const teacher = (maxTokens: number) => groq(MAIN, maxTokens, 0.4);
 /** Reads conversations for things to remember. Leaves the main model's allowance alone. */
 export const learner = () => groq(SMALL, 1800, 0);
 

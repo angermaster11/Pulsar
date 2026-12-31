@@ -27,6 +27,8 @@ const ENGLISH: Record<string, string> = {
   वैल्यू: "value", एरर: "error", लूप: "loop", पीडीएफ: "PDF", एआई: "AI", ऑप्टिमाइज़र: "optimizer", बेसिक्स: "basics",
   ऑपरेशन: "operation", ग्राफ़: "graph", ग्राफ: "graph", नोड: "node", रिकॉर्ड: "record", कॉल: "call", सेट: "set",
   क्लास: "class", चेन: "chain", रूल: "rule", डेरिवेटिव: "derivative", डेरिवेटिव्स: "derivatives", चेनरूल: "chain rule", रिवाइज़: "revise", समरी: "summary", एग्ज़ाम्पल: "example",
+  ज़ूम: "zoom", वेव: "wave", वेव्स: "waves", लाइट: "light", लैंप: "lamp", लैम्प: "lamp", एंटीना: "antenna", एटम: "atom", एटम्स: "atoms", फोटॉन: "photon",
+  फ़ोटॉन: "photon", इलेक्ट्रॉन: "electron", इलेक्ट्रॉन्स: "electrons", एनर्जी: "energy", सिग्नल: "signal", सोर्स: "source", रेडियो: "radio",
 };
 const HINDI = /[\u0900-\u0963\u0970-\u097f]+/g;
 export const fixEnglish = (text: string) =>
