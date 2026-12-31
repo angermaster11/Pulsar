@@ -322,6 +322,31 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/agent/inbox:
+    get:
+      tags: [Agent]
+      operationId: peekNews
+      summary: Look at what an assistant sent back, without taking it
+      description: For the notifications of the Android app. The answers stay new until takeNews hands them out.
+      responses:
+        '200':
+          description: Answers you have not been told yet, oldest first, and how many tasks have none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [news, waiting]
+                properties:
+                  news:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, text]
+                      properties:
+                        id: { type: string, format: uuid }
+                        text: { type: string, description: In Latin letters }
+                  waiting: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
     post:
       tags: [Agent]
       operationId: takeNews

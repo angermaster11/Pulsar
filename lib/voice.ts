@@ -1,5 +1,6 @@
 import { ApiError } from "./client";
 import { fixEnglish } from "./hinglish";
+import { phone } from "./phone";
 
 // The microphone and the voice. Both report how loud they are, for the face on Home.
 
@@ -47,7 +48,8 @@ export class Recording {
     } catch (error) {
       const { name } = error as DOMException;
       throw new Error(
-        name === "NotAllowedError" ? "Allow the microphone for this page in your browser, then try again"
+        name === "NotAllowedError" ? (phone() ? "Allow the microphone for Pulsar in your phone's settings, then try again"
+          : "Allow the microphone for this page in your browser, then try again")
           : name === "NotFoundError" ? "No microphone found"
           : "Could not open the microphone. Another app may be using it",
       );

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { viewerPath } from "./files";
+import { toHinglish } from "./hinglish";
 
 // Work for an assistant such as Muse. See 0008_assistant_tasks.sql.
 
@@ -33,20 +34,37 @@ const OPENING: Record<string, [hindi: string, english: string]> = {
   message: ["Muse ने आपके लिए message भेजा है।", "Muse sent you a message."],
 };
 
+const COLUMNS = "id, request, language, status, answer, finished_at, file:files(id, name), note:notes(id, title)";
+const FINISHED = ["done", "failed", "question"];
+
+function announce({ request, language, status, answer }: Told) {
+  const hindi = request ? language === "hindi" : /[\u0900-\u097F]/.test(answer);
+  return `${OPENING[request ? status : "message"][hindi ? 0 : 1]} ${answer}`.trim();
+}
+
+/** The same answers as takeNews, which stay new. For notifications on the phone. */
+export async function peekNews(supabase: SupabaseClient) {
+  const { data, error } = await supabase
+    .from("assistant_tasks").select(COLUMNS)
+    .is("told_at", null).in("status", FINISHED).order("finished_at").limit(20);
+  if (error) throw error;
+  return (data as unknown as Told[]).map((task) => ({ id: task.id, text: toHinglish(announce(task)) }));
+}
+
 /** Answers you have not been told yet. Each is handed out once, even with two tabs open. */
 export async function takeNews(supabase: SupabaseClient): Promise<News[]> {
   const { data, error } = await supabase
     .from("assistant_tasks").update({ told_at: new Date().toISOString() })
-    .is("told_at", null).in("status", ["done", "failed", "question"])
-    .select("id, request, language, status, answer, finished_at, file:files(id, name), note:notes(id, title)")
+    .is("told_at", null).in("status", FINISHED)
+    .select(COLUMNS)
     .order("finished_at");
   if (error) throw error;
-  return (data as unknown as Told[]).map(({ request, language, status, answer, file, note }) => {
-    const hindi = request ? language === "hindi" : /[\u0900-\u097F]/.test(answer);
+  return (data as unknown as Told[]).map((task) => {
+    const { file, note } = task;
     const sources = [];
     if (file) sources.push({ title: file.name, href: viewerPath(file.id) });
     if (note) sources.push({ title: note.title || "Untitled", href: `/app/notes/${note.id}` });
-    return { text: `${OPENING[request ? status : "message"][hindi ? 0 : 1]} ${answer}`.trim(), sources };
+    return { text: announce(task), sources };
   });
 }
 

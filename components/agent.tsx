@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/client";
 import { toHinglish } from "@/lib/hinglish";
+import { phone } from "@/lib/phone";
 import { Recording, Speaker, takeSentences, transcribe } from "@/lib/voice";
 import { Companion, type Activity } from "./companion";
 import { MicIcon, MutedIcon, NewChatIcon, NoteIcon, SendIcon, SoundIcon, StopIcon } from "./icons";
@@ -259,6 +260,12 @@ export function Agent({ name }: { name: string }) {
     await voice.finished();
     if (!signal.aborted) setState("idle");
   }, [stop]);
+
+  // The answer may come when the app is closed. Then the phone tells you.
+  const awaited = waiting > 0;
+  useEffect(() => {
+    if (awaited) void phone()?.allowNotifications().catch(() => {});
+  }, [awaited]);
 
   // Looks for news from Muse whenever nothing else is going on.
   useEffect(() => {

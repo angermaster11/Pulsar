@@ -1,4 +1,5 @@
 import { documentType, fileUrl, type FilePlace } from "./files";
+import { phone } from "./phone";
 import { supabaseBrowser } from "./supabase-browser";
 import type { StoredFile } from "./types";
 
@@ -70,8 +71,11 @@ async function upload(file: File, type: string, place: FilePlace) {
   return api<StoredFile>("POST", "/api/files", { id, name: file.name.slice(-300), ...place });
 }
 
-/** Saves a stored file on this computer. */
+/** Saves a stored file on this computer or phone. */
 export async function downloadFile(id: string, name: string) {
+  // The app has no downloads of its own, so Android does it.
+  const app = phone();
+  if (app) return app.download({ path: fileUrl(id), name });
   const response = await fetch(fileUrl(id));
   if (!response.ok) throw new Error("Could not download the file");
   const url = URL.createObjectURL(await response.blob());
