@@ -49,3 +49,10 @@ next-env.d.ts
 
 # all node_modules, also in mobile
 node_modules/
+
+# Android signing keys
+*.jks
+*.keystore
+
+# editors
+.idea/

@@ -1,13 +1,16 @@
 package app.pulsar.notes;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.work.Constraints;
@@ -16,6 +19,7 @@ import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
+import androidx.work.OutOfQuotaPolicy;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
@@ -31,8 +35,9 @@ import org.json.JSONObject;
 
 /**
  * Tells you what Muse sent back while the app is closed. Muse leaves its answers
- * in the online Pulsar, and this looks there: every 15 minutes, which is the
- * shortest that Android allows, and more often just after you gave Muse a task.
+ * in the online Pulsar, and this looks there: a few times just after you left with
+ * a task open, and otherwise when Android finds it a good time, 15 minutes apart
+ * or more.
  */
 public class NewsWorker extends Worker {
 
@@ -58,18 +63,34 @@ public class NewsWorker extends Worker {
         );
     }
 
-    /** One look, and more after it while Muse still has a task. */
+    /**
+     * One look, and more after it while Muse still has a task. An alarm, because
+     * Android may hold back delayed work for half an hour.
+     */
     static void lookSoon(Context context, int tries, int minutes) {
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            "news-soon",
-            // The next look is planned by the one before, which is still running then.
-            tries == 1 ? ExistingWorkPolicy.REPLACE : ExistingWorkPolicy.APPEND_OR_REPLACE,
-            new OneTimeWorkRequest.Builder(NewsWorker.class)
-                .setInputData(new Data.Builder().putInt(TRY, tries).build())
-                .setInitialDelay(minutes, TimeUnit.MINUTES)
-                .setConstraints(online())
-                .build()
+        PendingIntent look = PendingIntent.getBroadcast(
+            context, 0,
+            new Intent(context, Alarm.class).putExtra(TRY, tries),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
         );
+        context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(minutes),
+            look
+        );
+    }
+
+    public static class Alarm extends BroadcastReceiver {
+
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            OneTimeWorkRequest.Builder work = new OneTimeWorkRequest.Builder(NewsWorker.class)
+                .setInputData(new Data.Builder().putInt(TRY, intent.getIntExtra(TRY, 1)).build())
+                .setConstraints(online());
+            // Before Android 12 this would need a notification of its own.
+            if (Build.VERSION.SDK_INT >= 31) work.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
+            WorkManager.getInstance(context).enqueueUniqueWork("news-soon", ExistingWorkPolicy.REPLACE, work.build());
+        }
     }
 
     @NonNull

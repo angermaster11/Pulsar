@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -34,6 +33,8 @@ public class MainActivity extends BridgeActivity {
         String address = Server.address(this);
         CapConfig.Builder builder = new CapConfig.Builder(this)
             .setHostname(LOCAL_HOST)
+            // Shown when Pulsar cannot be reached.
+            .setErrorPath("index.html")
             .setBackgroundColor("#000000")
             .setWebContentsDebuggingEnabled(Server.isDebug(this))
             .setLoggingEnabled(Server.isDebug(this))
@@ -45,18 +46,12 @@ public class MainActivity extends BridgeActivity {
 
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                super.onReceivedError(view, request, error);
-                if (request.isForMainFrame()) showLocalPage(view);
-            }
-
-            @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                super.onReceivedHttpError(view, request, response);
-                // Vercel's own error, for example because the deployment was deleted.
+                // Capacitor would replace every error, also Pulsar's own page for a missing
+                // note. Only for Vercel's error, for example when the deployment is deleted.
                 boolean fromVercel = response.getResponseHeaders() != null
                     && response.getResponseHeaders().keySet().stream().anyMatch("x-vercel-error"::equalsIgnoreCase);
-                if (request.isForMainFrame() && fromVercel) showLocalPage(view);
+                if (request.isForMainFrame() && fromVercel) view.loadUrl(bridge.getErrorUrl());
             }
         });
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -68,10 +63,6 @@ public class MainActivity extends BridgeActivity {
             }
         });
         if (address != null) NewsWorker.schedule(this);
-    }
-
-    private static void showLocalPage(WebView view) {
-        view.loadUrl("https://" + LOCAL_HOST + "/index.html");
     }
 
     private static boolean isLocalPage(String url) {

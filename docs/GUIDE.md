@@ -79,6 +79,28 @@ Press **Waiting for Muse** on Home to see where each task is, whether Muse is lo
 
 An answer takes a few minutes and is told while Home is open, or the next time you open it. Muse's hooks are not in Meta's documentation, so they may change. Without them, a recurring task in Muse does the same with a longer wait.
 
+## On your phone
+
+`mobile` holds an Android app made with Capacitor. It opens the Pulsar that runs on Vercel, so what you change on the site is in the app at once. Only changes in `mobile` need a new APK.
+
+1. Put Pulsar online first (see above).
+2. Send `mobile/pulsar.apk` to your phone, open it there, and allow the installation. It needs Android 10 or newer.
+3. Type the address of your Pulsar once, such as `my-pulsar.vercel.app`, and log in. Use the production address: Vercel puts preview addresses behind its own login, where Muse cannot get in either. The app checks this for you.
+
+Muse talks to the Pulsar on Vercel and never to your phone, so it works on your tasks while the phone is off. The key and the setup message can also be made in the app, under **Settings > Muse and AI assistants**.
+
+While the app is closed, the phone looks for answers from Muse and notifies you: every few minutes for about half an hour after you leave the app with a task open. After that, Android decides when, usually 15 to 45 minutes apart, and less often when the phone lies unused. If answers come late, set the battery use of Pulsar to **Unrestricted** in the phone's settings.
+
+To make the APK again (needs the Android SDK, Java 21 and Node 24):
+
+```bash
+cd mobile
+npm install
+npm run apk
+```
+
+It is signed with the key in `~/.android/debug.keystore` of this computer. An update installs over the old app only when it has the same key, so keep that file.
+
 ## Good to know
 
 - Supabase pauses free projects after about a week without use. Your data is kept; press **Resume** in the dashboard.
@@ -105,4 +127,5 @@ An answer takes a few minutes and is told while Home is open, or the next time y
 | `lib/register-file.ts`, `lib/compress.ts` | Recording an upload and making it smaller, for the app and for AI assistants |
 | `lib/assistant.ts`, `app/api/mcp/tasks`, `app/api/agent/inbox` | Tasks for Muse: whether there are any, and the answers |
 | `lib/mcp.ts`, `lib/markdown.ts` | Tools for AI assistants, and the Markdown they read and write |
+| `mobile` | The Android app: `www/index.html` asks for the address, `MainActivity` opens it, `NewsWorker` looks for answers from Muse, and `PulsarPlugin` with `lib/phone.ts` does downloads and permissions |
 | `supabase/migrations` | Tables, daily memory triggers, access rules, storage bucket |

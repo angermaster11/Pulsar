@@ -8,6 +8,7 @@ import android.webkit.CookieManager;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.CookieHandler;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -68,7 +69,8 @@ final class Server {
             connection.setReadTimeout(30_000);
             CookieManager cookies = withSession ? CookieManager.getInstance() : null;
             String session = withSession ? cookies.getCookie(address) : null;
-            if (session != null) connection.setRequestProperty("Cookie", session);
+            // While the app is open, Capacitor already adds the cookies to every request.
+            if (session != null && CookieHandler.getDefault() == null) connection.setRequestProperty("Cookie", session);
 
             Answer answer = new Answer();
             answer.status = connection.getResponseCode();
