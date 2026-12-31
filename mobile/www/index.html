@@ -1,1 +1,85 @@
-<!DOCTYPE html><title>Pulsar</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulsar</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { height: 100%; background: #000; color: #eef1f6; }
+  body { display: grid; align-content: center; gap: 28px; min-height: 100%; max-width: 440px; margin: auto; padding: 28px 24px; font: 400 16px/1.5 system-ui, sans-serif; }
+  h1 { margin: 18px 0 8px; font-size: 30px; line-height: 1.1; letter-spacing: -0.035em; font-weight: 600; }
+  p { color: #a3abb8; }
+  form, #offline { display: grid; gap: 12px; }
+  [hidden] { display: none !important; }
+  label { display: grid; gap: 8px; font-size: 14px; color: #a3abb8; }
+  input { height: 52px; padding: 0 16px; font: inherit; font-size: 16px; color: #eef1f6; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.14); border-radius: 12px; outline: none; }
+  input::placeholder { color: #858d9b; }
+  input:focus { border-color: #a9d4ff; }
+  button { min-height: 52px; padding: 0 24px; font: inherit; font-weight: 500; color: #eef1f6; background: none; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 999px; }
+  button.primary { color: #000; background: #eef1f6; border-color: transparent; }
+  button:active { opacity: 0.8; }
+  button:disabled { opacity: 0.6; }
+  :focus-visible { outline: 2px solid #a9d4ff; outline-offset: 2px; }
+  #error { min-height: 24px; color: #ff8f8f; font-size: 15px; }
+</style>
+</head>
+<body>
+  <header>
+    <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 19h7l2-3 3-10 3 18 2-5h7" fill="none" stroke="#a9d4ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1 id="title">Open your Pulsar</h1>
+    <p id="text">Type the address you got from Vercel. You do this once.</p>
+  </header>
+  <form hidden>
+    <label>Address
+      <input name="address" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="my-pulsar.vercel.app" required>
+    </label>
+    <button class="primary">Open Pulsar</button>
+  </form>
+  <div id="offline" hidden>
+    <button class="primary" id="again">Try again</button>
+    <button id="change">Change address</button>
+  </div>
+  <p id="error" role="alert"></p>
+<script>
+  const $ = (selector) => document.querySelector(selector);
+  const { Pulsar } = window.Capacitor.Plugins;
+  const form = $("form");
+  const open = () => Pulsar.open();
+  let saved = "";
+
+  Pulsar.getAddress().then(({ address }) => {
+    if (!address) return void (form.hidden = false);
+    saved = address;
+    $("#title").textContent = "Cannot reach Pulsar";
+    $("#text").textContent = `Check your internet connection. The address is ${address.replace("https://", "")}.`;
+    $("#offline").hidden = false;
+    window.addEventListener("online", open);
+  });
+  $("#again").onclick = open;
+  $("#change").onclick = () => {
+    window.removeEventListener("online", open);
+    $("#title").textContent = "Open your Pulsar";
+    $("#text").textContent = "Type the address you got from Vercel.";
+    $("#offline").hidden = true;
+    form.hidden = false;
+    form.address.value = saved.replace("https://", "");
+    form.address.focus();
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = $("form button");
+    button.disabled = true;
+    button.textContent = "Checking";
+    $("#error").textContent = "";
+    try {
+      await Pulsar.setAddress({ address: form.address.value });
+    } catch (error) {
+      $("#error").textContent = error.message;
+      button.disabled = false;
+      button.textContent = "Open Pulsar";
+    }
+  };
+</script>
+</body>
+</html>

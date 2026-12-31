@@ -8,8 +8,10 @@ const nextConfig: NextConfig = {
   // sends to Vercel. Only the files for its servers: all of it is over the limit.
   outputFileTracingIncludes: {
     "/api/agent/**": [
-      "./node_modules/onnxruntime-common/{package.json,dist/**/*.js}",
-      "./node_modules/onnxruntime-node/{package.json,dist/**/*.js}",
+      "./node_modules/onnxruntime-common/package.json",
+      "./node_modules/onnxruntime-common/dist/cjs/*.{js,json}",
+      "./node_modules/onnxruntime-node/package.json",
+      "./node_modules/onnxruntime-node/dist/*.js",
       "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/{onnxruntime_binding.node,libonnxruntime.so.1}",
     ],
   },

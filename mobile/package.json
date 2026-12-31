@@ -9,5 +9,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1"
+  },
+  "scripts": {
+    "apk": "cap sync android && cd android && ./gradlew assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../pulsar.apk"
   }
 }
