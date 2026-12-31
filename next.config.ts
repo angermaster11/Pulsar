@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
+import { SECURITY_HEADERS } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
   // On the server, the PDF reader loads its worker from its own folder.
   serverExternalPackages: ["pdfjs-dist"],
   // The search model runs on this library, which Next.js leaves out of what it

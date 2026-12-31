@@ -2,40 +2,21 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { PDF_ACCEPT, PDF_TYPE, PPT_ACCEPT, viewerPath } from "@/lib/files";
-import type { Folder, NoteMeta, StoredFile } from "@/lib/types";
 import {
   ChevronIcon, FolderIcon, MoreIcon, NewFolderIcon, NewNoteIcon, NoteIcon, PdfIcon, PptIcon, UploadIcon,
-} from "./icons";
-import { folderWithDescendants, useWorkspace } from "./workspace";
+} from "../icons";
+import { folderWithDescendants, useWorkspace } from "../workspace";
+import { DeleteDialog, MoveDialog } from "./dialogs";
+import { ItemMenu, type Menu } from "./item-menu";
+import { groupBy, itemId, itemName, type Item, type Movable } from "./items";
+import { RenameInput } from "./rename-input";
 
 const OPEN_FOLDERS_KEY = "pulsar.open-folders";
 
-type Movable = { type: "note"; note: NoteMeta } | { type: "file"; file: StoredFile };
-type Item = { type: "folder"; folder: Folder } | Movable;
 /** Where a dragged note or file would land. "root" is the top level. */
 type DropTarget = string | "root" | null;
-type Menu = { item: Item; left: number; top: number };
-
-function itemId(item: Item) {
-  if (item.type === "folder") return item.folder.id;
-  return item.type === "note" ? item.note.id : item.file.id;
-}
-function itemName(item: Item) {
-  if (item.type === "folder") return item.folder.name;
-  return item.type === "note" ? item.note.title || "Untitled" : item.file.name;
-}
-
-function groupBy<T>(rows: T[], key: (row: T) => string | null) {
-  const groups = new Map<string | null, T[]>();
-  for (const row of rows) {
-    const group = groups.get(key(row));
-    if (group) group.push(row);
-    else groups.set(key(row), [row]);
-  }
-  return groups;
-}
 
 export function FileTree() {
   const workspace = useWorkspace();
@@ -371,147 +352,5 @@ export function FileTree() {
         />
       )}
     </aside>
-  );
-}
-
-function RenameInput({ name, onDone }: { name: string; onDone: (value: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const cancelled = useRef(false);
-  useEffect(() => ref.current?.select(), []);
-  return (
-    <input
-      ref={ref}
-      className="tree-rename"
-      aria-label="New name"
-      defaultValue={name}
-      maxLength={200}
-      autoFocus
-      onBlur={(event) => onDone(cancelled.current ? name : event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") cancelled.current = true;
-        if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
-      }}
-    />
-  );
-}
-
-type Action = { label: string; danger?: boolean; run: () => void };
-
-function ItemMenu({ menu, actions, onClose }: { menu: Menu; actions: Action[]; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    // A popover sits above everything and closes on Escape or an outside click.
-    const element = ref.current!;
-    element.showPopover();
-    const { width, height } = element.getBoundingClientRect();
-    element.style.left = `${Math.min(menu.left, window.innerWidth - width - 8)}px`;
-    element.style.top = `${Math.min(menu.top, window.innerHeight - height - 8)}px`;
-    element.querySelector("button")?.focus();
-  }, [menu]);
-
-  return (
-    <div
-      ref={ref}
-      popover="auto"
-      role="menu"
-      className="popup item-menu"
-      onToggle={(event) => {
-        if (event.newState === "closed") onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-        event.preventDefault();
-        const buttons = [...event.currentTarget.querySelectorAll("button")];
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        buttons[(index + step + buttons.length) % buttons.length].focus();
-      }}
-    >
-      {actions.map((action) => (
-        <button
-          key={action.label}
-          role="menuitem"
-          className="popup-item"
-          data-danger={action.danger}
-          onClick={() => {
-            onClose();
-            action.run();
-          }}
-        >
-          {action.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function MoveDialog({
-  item, foldersIn, onCancel, onMove,
-}: {
-  item: Movable;
-  foldersIn: Map<string | null, Folder[]>;
-  onCancel: () => void;
-  onMove: (folderId: string | null) => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current?.showModal(), []);
-
-  const current = item.type === "note" ? item.note.folder_id : item.file.folder_id;
-  const choice = (id: string | null, name: string, depth: number) => (
-    <button
-      key={id ?? "root"}
-      className="popup-item"
-      style={{ paddingLeft: 10 + depth * 18 }}
-      disabled={id === current}
-      onClick={() => onMove(id)}
-    >
-      <span className="item-icon"><FolderIcon /></span>
-      <span className="item-label">{name}</span>
-      {id === current && <span className="item-hint">Here now</span>}
-    </button>
-  );
-  const choices = (parentId: string | null, depth: number): ReactNode[] =>
-    (foldersIn.get(parentId) ?? []).flatMap((folder) => [
-      choice(folder.id, folder.name, depth),
-      ...choices(folder.id, depth + 1),
-    ]);
-
-  return (
-    <dialog ref={ref} className="popup dialog" onClose={onCancel} aria-labelledby="move-title">
-      <h2 id="move-title">Move “{itemName(item)}” to</h2>
-      <div className="move-list">
-        {choice(null, "No folder", 0)}
-        {choices(null, 0)}
-      </div>
-      <div className="dialog-actions">
-        <button className="button" onClick={onCancel}>Cancel</button>
-      </div>
-    </dialog>
-  );
-}
-
-function DeleteDialog({
-  item, onCancel, onConfirm,
-}: {
-  item: Item;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current?.showModal(), []);
-  return (
-    <dialog ref={ref} className="popup dialog" onClose={onCancel} aria-labelledby="delete-title">
-      <h2 id="delete-title">Delete “{itemName(item)}”?</h2>
-      <p>
-        {item.type === "folder"
-          ? "Every folder, note and file inside it is deleted too. This cannot be undone."
-          : "This cannot be undone."}
-      </p>
-      <div className="dialog-actions">
-        <button className="button" onClick={onCancel}>Cancel</button>
-        <button className="button button-danger" onClick={onConfirm}>Delete</button>
-      </div>
-    </dialog>
   );
 }

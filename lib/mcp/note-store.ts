@@ -1,0 +1,49 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { NOTE_COLUMNS } from "../api";
+import { joinDocs } from "../markdown";
+import type { Note, NoteMeta } from "../types";
+import { must } from "./shared";
+
+// Reading and saving notes for AI assistants.
+
+/** What an assistant needs to know about a note, without its text. */
+export const summary = (note: NoteMeta) => ({
+  id: note.id,
+  title: note.title,
+  folder_id: note.folder_id,
+  version: note.content_version,
+  created_at: note.created_at,
+  updated_at: note.updated_at,
+});
+
+/** One note with its text. Throws when there is none. */
+export async function readNote(supabase: SupabaseClient, noteId: string) {
+  const note = must(
+    await supabase.from("notes").select(`${NOTE_COLUMNS}, content`).eq("id", noteId).maybeSingle(),
+  ) as Note | null;
+  if (!note) throw new Error("No note has that id. Use list_files or search_notes");
+  return note;
+}
+
+/** Saves only if the note is still at the given version. Null when it is not. */
+export const saveContent = async (supabase: SupabaseClient, noteId: string, content: Note["content"], version: number) =>
+  must(
+    await supabase
+      .from("notes")
+      .update({ content })
+      .eq("id", noteId)
+      .eq("content_version", version)
+      .select(NOTE_COLUMNS)
+      .maybeSingle(),
+  ) as NoteMeta | null;
+
+/** Adds to the end of a note. */
+export async function append(supabase: SupabaseClient, noteId: string, added: Note["content"]) {
+  // Someone may be typing in the note at the same moment.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const note = await readNote(supabase, noteId);
+    const saved = await saveContent(supabase, noteId, joinDocs(note.content, added), note.content_version);
+    if (saved) return saved;
+  }
+  throw new Error("The note is being edited right now. Try again in a moment");
+}

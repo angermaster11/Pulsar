@@ -5,7 +5,7 @@ Study notes and a record of every day you worked on them. One user. Next.js and 
 ## Set up (once)
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor**, paste all of `supabase/migrations/0001_pulsar.sql`, and run it. Then do the same with `0002_account.sql`, `0003_cover_presets.sql`, `0004_ai_keys.sql`, `0005_pdfs.sql`, `0006_documents.sql` and `0007_agent.sql`, in that order.
+2. Open **SQL Editor**, paste all of `supabase/migrations/0001_pulsar.sql`, and run it. Then do the same with `0002_account.sql`, `0003_cover_presets.sql`, `0004_ai_keys.sql`, `0005_pdfs.sql`, `0006_documents.sql`, `0007_agent.sql`, `0008_assistant_tasks.sql` and `0009_one_confirmed_account.sql`, in that order.
 3. Copy `.env.example` to `.env` and fill in the project URL and the publishable key. For the agent on Home, also add a Groq key (free, no card, [console.groq.com](https://console.groq.com)) and a Deepgram key ([console.deepgram.com](https://console.deepgram.com), comes with free credit).
 4. Start the app, press **Get started**, then **Create your account**. Supabase emails you a confirmation link; open it in the same browser. To skip the email, turn off **Confirm email** under **Authentication > Sign In / Providers > Email** first.
 
@@ -72,7 +72,7 @@ Say to Pulsar "Muse ko bolo iska ek PDF bana de", "Muse se pucho aaj kitne tasks
 
 Nobody can call Muse from outside, so tasks wait in `assistant_tasks` until Muse looks. To make it look:
 
-1. Run `supabase/migrations/0008_assistant_tasks.sql`, and put Pulsar online (see step 1 above).
+1. Run `supabase/migrations/0008_assistant_tasks.sql` if you have not yet, and put Pulsar online (see step 1 above).
 2. Follow the three steps in **Settings > Muse and AI assistants**: create a key, copy the message, send it to Muse. It sets up a script that asks `/api/mcp/tasks` every minute and wakes Muse only when there is work.
 
 Press **Waiting for Muse** on Home to see where each task is, whether Muse is looking, and to cancel one.
@@ -116,9 +116,10 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 | Path | What |
 | --- | --- |
 | `app/api` | API routes. The contract is `postman/specs/pulsar.openapi.yaml`. |
-| `lib/agent` | The agent: `graph.ts` (the LangGraph loop), `prompt.ts`, `tools.ts`, `memory.ts`, `library.ts` with `extract.ts` and `embed.ts` (reading notes and files for search), `models.ts` |
-| `components/agent.tsx`, `lib/voice.ts`, `lib/deepgram.ts` | Home, the microphone and speaker, and speech in and out |
-| `components/companion.tsx` | The robot on Home: a pose, colour and face for each state, moved by the sound of the voice |
+| `lib/agent` | The agent: `graph.ts` (the LangGraph loop), `prompt.ts`, `library-tools.ts` (looking things up), `muse-tools.ts` (work for Muse), `memory.ts`, `library.ts` with `extract.ts` and `embed.ts` (reading notes and files for search), `models.ts` |
+| `components/agent.tsx`, `agent-talk.tsx`, `lib/ask-agent.ts`, `lib/voice.ts`, `lib/deepgram.ts` | Home, the conversation, the microphone and speaker, and speech in and out |
+| `components/companion.tsx`, `companion-drawing.ts` | The robot on Home, moved by the sound of the voice, and its pose, colour and face for each state |
+| `components/file-tree` | The folders at the side: the tree, its menu and its dialogs |
 | `components/outfits.ts`, `outfit-picker.tsx` | What the robot can wear, and choosing it in Settings. A new outfit is one entry in `OUTFITS`. |
 | `lib/hinglish.ts` | Shows Devanagari in Latin letters |
 | `lib/note-saver.ts` | Auto-save: queue, retry, and protection against an old tab overwriting newer text |
@@ -126,6 +127,7 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 | `components/pdf-viewer.tsx`, `ppt-viewer.tsx` | The readers, built on PDF.js and pptx-renderer. Files are drawn in the browser. `npm install` copies its assets to `public/pdfjs`. |
 | `lib/register-file.ts`, `lib/compress.ts` | Recording an upload and making it smaller, for the app and for AI assistants |
 | `lib/assistant.ts`, `app/api/mcp/tasks`, `app/api/agent/inbox` | Tasks for Muse: whether there are any, and the answers |
-| `lib/mcp.ts`, `lib/markdown.ts` | Tools for AI assistants, and the Markdown they read and write |
+| `lib/mcp`, `lib/markdown.ts` | Tools for AI assistants, and the Markdown they read and write |
 | `mobile` | The Android app: `www/index.html` asks for the address, `MainActivity` opens it, `NewsWorker` looks for answers from Muse, and `PulsarPlugin` with `lib/phone.ts` does downloads and permissions |
+| `lib/security-headers.ts` | What the browser may load and who may show Pulsar in a frame. A new outside service has to be added here. |
 | `supabase/migrations` | Tables, daily memory triggers, access rules, storage bucket |

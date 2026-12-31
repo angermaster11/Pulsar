@@ -1,25 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "@/lib/client";
+import { ask, type Source } from "@/lib/ask-agent";
+import { api } from "@/lib/client";
 import { toHinglish } from "@/lib/hinglish";
 import { phone } from "@/lib/phone";
 import { Recording, Speaker, takeSentences, transcribe } from "@/lib/voice";
-import { Companion, type Activity } from "./companion";
-import { MicIcon, MutedIcon, NewChatIcon, NoteIcon, SendIcon, SoundIcon, StopIcon } from "./icons";
+import { AgentTalk, type Exchange } from "./agent-talk";
+import { Companion } from "./companion";
+import type { Activity } from "./companion-drawing";
+import { MicIcon, MutedIcon, NewChatIcon, SendIcon, SoundIcon, StopIcon } from "./icons";
 import { MuseTasks } from "./muse-tasks";
 import "./agent.css";
 
-type Source = { title: string; href: string };
-type Exchange = { said: string; answer: string; sources: Source[]; fresh: boolean };
 type News = { text: string; sources: Source[] };
-type Event =
-  | { type: "step"; label: string }
-  | ({ type: "source" } & Source)
-  | { type: "text"; text: string }
-  | { type: "done" }
-  | { type: "error"; error: string };
 
 const IDEAS = [
   "Aaj maine kya kya padha?",
@@ -39,38 +33,6 @@ function greeting(hour: number) {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
-/** Events from the agent, one JSON object per line. */
-async function* ask(text: string, signal: AbortSignal): AsyncGenerator<Event> {
-  let response: Response;
-  try {
-    response = await fetch("/api/agent", {
-      method: "POST",
-      body: JSON.stringify({ text }),
-      headers: {
-        "Content-Type": "application/json",
-        "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
-      },
-      signal,
-    });
-  } catch (error) {
-    if (signal.aborted) throw error;
-    throw new ApiError(0, "No connection");
-  }
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new ApiError(response.status, data?.error ?? "Something went wrong");
-  }
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let rest = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return;
-    const lines = (rest + value).split("\n");
-    rest = lines.pop()!;
-    for (const line of lines) yield JSON.parse(line) as Event;
-  }
-}
-
 export function Agent({ name }: { name: string }) {
   const [state, setState] = useState<Activity>("idle");
   const [step, setStep] = useState("");
@@ -83,7 +45,6 @@ export function Agent({ name }: { name: string }) {
   const [waiting, setWaiting] = useState(0);
 
   const level = useRef<() => number>(silent);
-  const list = useRef<HTMLOListElement>(null);
   const recording = useRef<Recording | null>(null);
   const speaker = useRef<Speaker | null>(null);
   /** Aborted when you interrupt, start something new or leave the page. */
@@ -152,12 +113,6 @@ export function Agent({ name }: { name: string }) {
     return current.current.signal;
   }, []);
   useEffect(() => () => void stop(), [stop]);
-
-  // The newest words stay in view.
-  useEffect(() => {
-    const behavior = talk?.at(-1)?.fresh ? "smooth" : "instant";
-    list.current?.scrollTo({ top: list.current.scrollHeight, behavior });
-  }, [talk]);
 
   const answer = useCallback(async (said: string, byVoice: boolean, signal: AbortSignal) => {
     const patch = (change: (now: Exchange) => Partial<Exchange>) =>
@@ -368,23 +323,7 @@ export function Agent({ name }: { name: string }) {
             </div>
           </section>
         )}
-        {talking && (
-          <ol className="agent-talk" ref={list} tabIndex={0} aria-label="Conversation">
-            {talk!.map((item, i) => (
-              <li key={i} data-old={i < talk!.length - 1}>
-                {item.said && <p className="agent-said">{toHinglish(item.said)}</p>}
-                <p className="agent-answer"><Words text={item.answer} animate={item.fresh} /></p>
-                {item.sources.length > 0 && item.answer && (
-                  <div className="agent-sources">
-                    {item.sources.map(({ title, href }) => (
-                      <Link key={href} href={href}><NoteIcon size={15} /><span>{title}</span></Link>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
+        {talk !== null && talking && <AgentTalk talk={talk} />}
         <p className="agent-status" role="status"><span key={status}>{status}</span></p>
       </div>
 
@@ -429,11 +368,4 @@ export function Agent({ name }: { name: string }) {
       </div>
     </main>
   );
-}
-
-/** Each new word fades in. */
-function Words({ text, animate }: { text: string; animate: boolean }) {
-  const shown = toHinglish(text);
-  if (!animate) return shown;
-  return shown.split(/(?<=\s)/).map((word, i) => <span key={i}>{word}</span>);
 }

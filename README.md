@@ -70,7 +70,7 @@ npm install
 cp .env.example .env
 ```
 
-**2. Create the tables.** In the Supabase **SQL Editor**, run every file in [`supabase/migrations`](supabase/migrations), from `0001` to `0008`, in order.
+**2. Create the tables.** In the Supabase **SQL Editor**, run every file in [`supabase/migrations`](supabase/migrations), from `0001` to `0009`, in order.
 
 **3. Fill in `.env`.** Remove the `#` in front of the two Supabase lines.
 

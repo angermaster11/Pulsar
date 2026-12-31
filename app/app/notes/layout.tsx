@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { FileTree } from "@/components/file-tree";
+import { FileTree } from "@/components/file-tree/file-tree";
 import { SidebarIcon } from "@/components/icons";
 
 export default function NotesLayout({ children }: { children: ReactNode }) {

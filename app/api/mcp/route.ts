@@ -1,7 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { fail } from "@/lib/api";
 import { badAiKey, clientForKey, readAiKey } from "@/lib/ai-key";
-import { createMcpServer } from "@/lib/mcp";
+import { createMcpServer } from "@/lib/mcp/server";
 
 // Where AI assistants connect: an MCP server over streamable HTTP. Each request
 // stands alone, so there is no session to keep.
@@ -21,7 +21,9 @@ export async function POST(request: Request) {
   const owner = (data as { user_id: string; timezone: string }[])[0];
   if (!owner) return badAiKey();
 
-  const server = createMcpServer(clientForKey(key, owner.timezone), owner.user_id, owner.timezone);
+  const server = createMcpServer({
+    supabase: clientForKey(key, owner.timezone), userId: owner.user_id, timezone: owner.timezone,
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

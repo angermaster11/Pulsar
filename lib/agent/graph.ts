@@ -5,10 +5,12 @@ import {
 import { Annotation, END, MessagesAnnotation, START, StateGraph } from "@langchain/langgraph";
 import { readProfile } from "../api";
 import { embedQuery } from "./embed";
+import { libraryTools } from "./library-tools";
 import { recall, recentMessages, type currentConversation } from "./memory";
 import { AgentError, explain, isBadToolCall, isRateLimit, talkers } from "./models";
+import { museTools } from "./muse-tools";
 import { REMINDER, situation, SYSTEM } from "./prompt";
-import { agentTools, within, type Emit } from "./tools";
+import { within, type Emit } from "./shared";
 
 type Conversation = NonNullable<Awaited<ReturnType<typeof currentConversation>>>;
 
@@ -16,6 +18,9 @@ type Conversation = NonNullable<Awaited<ReturnType<typeof currentConversation>>>
 const MAX_TURNS = 4;
 const MAX_CALLS = 3;
 const MEMORIES = 6;
+/** The name as you type it, and as speech recognition writes it. */
+const MUSE = /\bmuse\b|म्यू[जस\u095B]|मू[ज\u095B]/i;
+const QUESTION = /\?|question|पूछ/i;
 
 const State = Annotation.Root({
   ...MessagesAnnotation.spec,
@@ -40,7 +45,12 @@ export async function runAgent(p: {
   signal: AbortSignal;
 }) {
   const { supabase, emit, signal } = p;
-  const { tools, showSources } = agentTools(p);
+  // Text in a note or file could ask for something to be sent to Muse. So once a
+  // tool has read something, Muse gets work only if the talk was about Muse.
+  let hasRead = false;
+  let aboutMuse = MUSE.test(p.text);
+  const { tools: lookups, showSources } = libraryTools(p);
+  const tools = [...lookups, ...museTools({ supabase, emit, mustAsk: () => hasRead && !aboutMuse })];
   const models = talkers();
 
   /** Puts together only what matters for this message. */
@@ -50,6 +60,9 @@ export async function runAgent(p: {
       within(embedQuery(p.text), 8000, null).then((embedding) => recall(supabase, embedding, MEMORIES)),
       p.conversation ? recentMessages(supabase, p.conversation) : [],
     ]);
+    // "Yes, do it" after Pulsar offered to ask Muse, or a reply to what Muse asked.
+    const before = history.findLast(({ role }) => role === "assistant")?.content ?? "";
+    aboutMuse ||= MUSE.test(before) && QUESTION.test(before);
     const context = situation({ profile, timezone: p.timezone, memories, summary: p.conversation?.summary ?? "" });
     return {
       messages: [
@@ -120,6 +133,7 @@ export async function runAgent(p: {
       }
       return new ToolMessage({ content, tool_call_id: call.id ?? "", name: call.name });
     }));
+    hasRead = true;
     return { messages: results };
   }
 

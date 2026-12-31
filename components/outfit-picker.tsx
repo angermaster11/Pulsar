@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Companion, drawPortrait } from "./companion";
+import { Companion } from "./companion";
+import { drawPortrait } from "./companion-drawing";
 import { OUTFITS, savedOutfit, saveOutfit, type OutfitId } from "./outfits";
 
 const quiet = () => 0;
