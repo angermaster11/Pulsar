@@ -47,10 +47,11 @@ async function readOne(supabase: SupabaseClient, userId: string, item: Todo) {
   let parts: Part[] = [];
   let problem: string | null = null;
   if (item.note_id) {
-    const { data, error } = await supabase.from("notes").select("content").eq("id", item.note_id).maybeSingle();
+    const { data, error } = await supabase.from("notes").select("*").eq("id", item.note_id).maybeSingle();
     if (error) throw error;
     if (!data) return;
-    parts = readNote(data.content);
+    if (data.kind === "ink") problem = "written by hand";
+    else parts = readNote(data.content);
   } else {
     const { data, error } = await supabase.storage.from("files").download(`${userId}/${item.file_id}`);
     // Not marked as read, so the next call tries again.

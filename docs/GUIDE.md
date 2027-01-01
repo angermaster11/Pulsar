@@ -28,6 +28,7 @@ Open http://localhost:3000.
 | Profile | Press the person icon at the top right to see and edit your details. |
 | Main screen | Switch between **Home**, **Notes** and **Memory**. Log out from **Settings**, the person icon at the top right. |
 | Notes | Make a folder, a folder inside it, and a note. Type `/` in the note. Add a cover and an icon. Reload: everything is still there. |
+| Writing spaces | Press the pencil icon above the folders, or **New writing space** in a folder's menu, and write. Press the icon next to the title to choose another. Circle something with the lasso, then drag it, copy it or delete it. Draw a shape and pull its handles. Write to the bottom: the page goes on. Press **F** or the last button for full screen. Reload, or open it on your phone: everything is there. |
 | PDF and PowerPoint | Press the upload icon above the folders, or **Upload PDF or PPT** in a folder's menu. Click a file to read it, and turn pages with the ← and → keys; drag it to move it. In a note, type `/pdf` or `/ppt`. |
 | Robot outfit | In **Settings > Robot outfit**, pick clothes. Open **Home**: the robot wears them. The choice is kept in that browser. |
 | Agent | On **Home**, press the microphone or Space and ask in Hindi, English or a mix: "Hey Pulsar, aaj maine kya kya padha?" Stop talking and it answers aloud, then listens again. The robot listens, thinks and speaks along with you. Tap or press Space to interrupt. Tell it something about you, press **New chat**, and ask about it. |
@@ -119,6 +120,9 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 - Supabase pauses free projects after about a week without use. Your data is kept; press **Resume** in the dashboard.
 - Free projects have no automatic backups.
 - Images can be up to 10 MB each and PDF and PowerPoint files up to 50 MB. The free tier holds 1 GB in total.
+- Writing spaces need `0011_writing.sql`. Without it everything else works.
+- In a writing space a finger writes until you use a pen for the first time. After that a finger moves the page and two fingers zoom, so that your hand can rest on the screen. The finger button changes this. The eraser takes away whole strokes.
+- Handwriting is not turned into text, so search and the agent find a writing space by its title only.
 - PDF and `.pptx` files are made smaller on upload: pictures are scaled to at most 2000 pixels and saved as JPEG. The original is not kept. Old `.ppt` files, locked or signed files, and files that would not get at least 10% smaller are stored as they are.
 - Slides can look slightly different from PowerPoint, mostly when a font is missing on the computer. Animations do not play, and old `.ppt` files can only be downloaded.
 - A file deleted from its folder stays in storage while a note still links to it.
@@ -138,6 +142,7 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 | `components/outfits.ts`, `outfit-picker.tsx` | What the robot can wear, and choosing it in Settings. A new outfit is one entry in `OUTFITS`. |
 | `lib/hinglish.ts` | Shows Devanagari in Latin letters |
 | `lib/note-saver.ts` | Auto-save: queue, retry, and protection against an old tab overwriting newer text |
+| `components/ink-page.tsx`, `lib/ink` | Writing spaces: `ink-board.ts` (pen, tools and drawing), `items.ts` (the shape of strokes, and what touches what), `ink-saver.ts` (saves only the strokes that changed) |
 | `components/editor.tsx`, `slash-commands.tsx` | The editor and its commands |
 | `components/pdf-viewer.tsx`, `ppt-viewer.tsx` | The readers, built on PDF.js and pptx-renderer. Files are drawn in the browser. `npm install` copies its assets to `public/pdfjs`. |
 | `lib/register-file.ts`, `lib/compress.ts` | Recording an upload and making it smaller, for the app and for AI assistants |

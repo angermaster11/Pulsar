@@ -1,0 +1,19 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{writing}}/ink'
+order: 23830
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    { "remove": ["{{stroke}}"] }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('raises the version', () => pm.expect(pm.response.json().content_version).to.eql(3));

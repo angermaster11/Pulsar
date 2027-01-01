@@ -69,6 +69,7 @@ export async function PATCH(request: Request, { params }: Context) {
   let query = supabase.from("notes").update(patch).eq("id", id);
   if ("content" in patch) query = query.eq("content_version", version as number);
   const { data, error } = await query.select(NOTE_COLUMNS).maybeSingle();
+  if (error?.code === "23514") return fail(400, "A writing note has no text. Save to its ink instead");
   if (error) return dbFail(error);
   if (data) return Response.json(data);
 

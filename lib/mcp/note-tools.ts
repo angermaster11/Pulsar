@@ -3,7 +3,7 @@ import { z } from "zod";
 import { FOLDER_COLUMNS, NOTE_COLUMNS, readTree } from "../api";
 import { docToMarkdown, markdownToDoc } from "../markdown";
 import type { Day, NoteMeta, Tree } from "../types";
-import { append, readNote, saveContent, summary } from "./note-store";
+import { append, readNote, readTypedNote, saveContent, summary } from "./note-store";
 import { ADD, id, markdown, must, READ, text, type Owner } from "./shared";
 
 /** The folder tree as indented text, with the id of everything in it. */
@@ -17,7 +17,7 @@ function outline({ folders, notes, files }: Tree) {
     }
     for (const note of notes.filter((n) => n.folder_id === parent)) {
       lines.push(
-        `${indent}[note] ${note.title || "Untitled"} (id: ${note.id}, last edited: ${note.updated_at})`,
+        `${indent}[${note.kind === "ink" ? "handwritten note" : "note"}] ${note.title || "Untitled"} (id: ${note.id}, last edited: ${note.updated_at})`,
       );
     }
     for (const file of files.filter((f) => f.folder_id === parent)) {
@@ -57,6 +57,7 @@ export function addNoteTools(server: McpServer, { supabase, userId }: Owner) {
     },
     async ({ note_id }) => {
       const note = await readNote(supabase, note_id);
+      if (note.kind === "ink") return text({ ...summary(note), markdown: "", problem: "Written by hand, so it has no text" });
       return text({ ...summary(note), markdown: docToMarkdown(note.content) });
     },
   );
@@ -150,7 +151,7 @@ export function addNoteTools(server: McpServer, { supabase, userId }: Owner) {
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
     async ({ note_id, markdown, version }) => {
-      await readNote(supabase, note_id);
+      await readTypedNote(supabase, note_id);
       const saved = await saveContent(supabase, note_id, markdownToDoc(markdown), version);
       if (!saved) throw new Error("The note has changed since you read it. Read it again first");
       return text(summary(saved));

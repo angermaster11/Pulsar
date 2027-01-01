@@ -711,7 +711,7 @@ paths:
     post:
       tags: [Notes]
       operationId: createNote
-      summary: Create an empty note
+      summary: Create an empty note, to type in or to write on with a pen
       parameters:
         - $ref: '#/components/parameters/Timezone'
       requestBody:
@@ -723,6 +723,7 @@ paths:
               properties:
                 title: { type: string, maxLength: 500 }
                 folder_id: { type: string, format: uuid, nullable: true }
+                kind: { type: string, enum: [text, ink], default: text, description: "ink is a writing note. See /api/notes/{id}/ink" }
       responses:
         '201':
           description: Created
@@ -732,6 +733,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
   /api/notes/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -794,6 +796,84 @@ paths:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/notes/{id}/ink:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Notes]
+      operationId: readInk
+      summary: Read the strokes and shapes of a writing note
+      description: >-
+        In drawing order, about 2 MB at a time. While more is true, ask again
+        with the position and id of the last item.
+      parameters:
+        - name: after_position
+          in: query
+          schema: { type: integer, minimum: 0 }
+        - name: after_id
+          in: query
+          description: Required with after_position
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content_version, more, items]
+                properties:
+                  content_version: { type: integer }
+                  more: { type: boolean }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/InkItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
+    patch:
+      tags: [Notes]
+      operationId: saveInk
+      summary: Save what changed on a writing note
+      description: >-
+        Adds or replaces the items in put and deletes those in remove. Safe to
+        repeat. Two devices can write on one page: only an item that both
+        changed is taken from the last save. Raises content_version by one.
+      parameters:
+        - $ref: '#/components/parameters/Timezone'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: At least one item in put or remove
+              properties:
+                put:
+                  type: array
+                  maxItems: 2000
+                  items: { $ref: '#/components/schemas/InkItem' }
+                remove:
+                  type: array
+                  maxItems: 2000
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, content_version, updated_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  content_version: { type: integer }
+                  updated_at: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/NotSetUp' }
   /api/files:
     post:
       tags: [Files]
@@ -1028,6 +1108,7 @@ components:
         icon: { type: string, nullable: true }
         cover_file_id: { type: string, format: uuid, nullable: true }
         cover_preset: { type: string, nullable: true }
+        kind: { type: string, enum: [text, ink], description: Only in the tree and for a new writing note. Missing means text. }
         content_version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -1038,6 +1119,20 @@ components:
           required: [content]
           properties:
             content: { $ref: '#/components/schemas/Doc' }
+    InkItem:
+      type: object
+      required: [id, position, kind, color, size, x, y, w, h, points]
+      properties:
+        id: { type: string, format: uuid, description: Made by the client }
+        position: { type: integer, minimum: 0, description: Higher is drawn later, on top }
+        kind: { type: string, enum: [stroke, rect, ellipse, line, arrow] }
+        color: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        size: { type: number, exclusiveMinimum: true, minimum: 0, maximum: 200, description: Thickness }
+        x: { type: number, description: The page is 1200 wide and grows downwards }
+        y: { type: number }
+        w: { type: number, description: Negative for a line or arrow that goes left }
+        h: { type: number, description: Negative for a line or arrow that goes up }
+        points: { type: string, maxLength: 400000, nullable: true, description: 'Strokes only: the path and pressure, packed as in lib/ink/items.ts' }
     Doc:
       type: object
       description: Editor document (ProseMirror JSON)

@@ -19,7 +19,12 @@ const Editor = dynamic(() => import("./editor"), {
   loading: () => <div className="note-loading" />,
 });
 
-const STATUS_TEXT: Record<SaveStatus, string> = {
+const InkPage = dynamic(() => import("./ink-page"), {
+  ssr: false,
+  loading: () => <div className="note-loading" />,
+});
+
+export const STATUS_TEXT: Record<SaveStatus, string> = {
   saved: "Saved",
   saving: "Saving…",
   offline: "Not saved. Retrying",
@@ -28,10 +33,16 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   failed: "Not saved. The server refused this change",
 };
 
-const formatDate = (iso: string) =>
+export const formatDate = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+/** A typed note, or a page to write on. */
 export function NotePage({ id }: { id: string }) {
+  const note = useWorkspace().notes.find((item) => item.id === id);
+  return note?.kind === "ink" ? <InkPage note={note} /> : <TypedNotePage id={id} />;
+}
+
+function TypedNotePage({ id }: { id: string }) {
   const [loaded, setLoaded] = useState<{ note: Note; load: number } | null>(null);
   const [problem, setProblem] = useState("");
   const [load, setLoad] = useState(0);
@@ -230,7 +241,7 @@ function NoteView({ note, onReload }: { note: Note; onReload: () => void }) {
   );
 }
 
-function useSaveStatus(id: string) {
+export function useSaveStatus(id: string) {
   const saver = saverFor(id);
   return useSyncExternalStore(saver.subscribe, () => saver.status, () => "saved" as const);
 }

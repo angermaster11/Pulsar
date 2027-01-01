@@ -1,0 +1,27 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/notes'
+order: 23800
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "title": "Collection writing",
+      "folder_id": "{{folder}}",
+      "kind": "ink"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      const note = pm.response.json();
+      pm.collectionVariables.set('writing', note.id);
+      pm.collectionVariables.set('stroke', pm.variables.replaceIn('{{$guid}}'));
+      pm.collectionVariables.set('shape', pm.variables.replaceIn('{{$guid}}'));
+      pm.test('is a writing note', () => pm.expect(note.kind).to.eql('ink'));

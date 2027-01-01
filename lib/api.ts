@@ -8,6 +8,9 @@ export const PROFILE_COLUMNS = "name, birth_date, studying, goal";
 export const NOTE_COLUMNS =
   "id, folder_id, title, icon, cover_file_id, cover_preset, content_version, created_at, updated_at";
 
+/** What the database answers when it does not know a column yet. */
+const NO_COLUMN = "42703";
+
 type Supabase = SupabaseClient;
 
 export const fail = (status: number, error: string) =>
@@ -64,7 +67,11 @@ async function readAll<T>(supabase: Supabase, table: string, columns: string, on
 export async function readTree(supabase: Supabase): Promise<Tree> {
   const [folders, notes, files] = await Promise.all([
     readAll<Folder>(supabase, "folders", FOLDER_COLUMNS),
-    readAll<NoteMeta>(supabase, "notes", NOTE_COLUMNS),
+    readAll<NoteMeta>(supabase, "notes", `${NOTE_COLUMNS}, kind`).catch((error: PostgrestError) => {
+      // Before 0011_writing.sql, all notes are typed and everything else still works.
+      if (error.code !== NO_COLUMN) throw error;
+      return readAll<NoteMeta>(supabase, "notes", NOTE_COLUMNS);
+    }),
     readAll<StoredFile>(supabase, "files", FILE_COLUMNS, { listed: true }),
   ]);
   return { folders, notes, files };

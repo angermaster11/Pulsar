@@ -12,6 +12,8 @@ export type NoteMeta = {
   icon: string | null;
   cover_file_id: string | null;
   cover_preset: string | null;
+  /** "ink" is written with a pen, and its content is in ink_items. Missing means typed. */
+  kind?: "text" | "ink";
   content_version: number;
   created_at: string;
   updated_at: string;

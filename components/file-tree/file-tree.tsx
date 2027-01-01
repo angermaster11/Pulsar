@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import type { NoteMeta } from "@/lib/types";
 import { PDF_ACCEPT, PDF_TYPE, PPT_ACCEPT, viewerPath } from "@/lib/files";
 import {
-  ChevronIcon, FolderIcon, MoreIcon, NewFolderIcon, NewNoteIcon, NoteIcon, PdfIcon, PptIcon, UploadIcon,
+  ChevronIcon, FolderIcon, MoreIcon, NewFolderIcon, NewNoteIcon, NewWritingIcon, NoteIcon, PdfIcon, PenIcon, PptIcon,
+  UploadIcon,
 } from "../icons";
 import { folderWithDescendants, useWorkspace } from "../workspace";
 import { DeleteDialog, MoveDialog } from "./dialogs";
@@ -83,9 +85,9 @@ export function FileTree() {
     }
   }, []);
 
-  async function addNote(folderId: string | null) {
+  async function addNote(folderId: string | null, kind?: NoteMeta["kind"]) {
     try {
-      const note = await workspace.createNote(folderId);
+      const note = await workspace.createNote(folderId, kind);
       openFolder(folderId);
       router.push(`/app/notes/${note.id}`);
     } catch (error) {
@@ -193,7 +195,7 @@ export function FileTree() {
         <>
           <span className="tree-chevron" />
           <span className="item-icon">
-            {item.type === "note" ? item.note.icon ?? <NoteIcon /> : item.file.mime === PDF_TYPE ? <PdfIcon /> : <PptIcon />}
+            {item.type === "note" ? item.note.icon ?? (item.note.kind === "ink" ? <PenIcon /> : <NoteIcon />) : item.file.mime === PDF_TYPE ? <PdfIcon /> : <PptIcon />}
           </span>
         </>
       );
@@ -288,6 +290,9 @@ export function FileTree() {
         <button className="icon-button" onClick={() => addNote(null)} aria-label="New note" title="New note">
           <NewNoteIcon size={18} />
         </button>
+        <button className="icon-button" onClick={() => addNote(null, "ink")} aria-label="New writing space" title="New writing space">
+          <NewWritingIcon size={18} />
+        </button>
         <button className="icon-button" onClick={() => addFolder(null)} aria-label="New folder" title="New folder">
           <NewFolderIcon size={18} />
         </button>
@@ -327,6 +332,7 @@ export function FileTree() {
             ...(menu.item.type === "folder"
               ? [
                   { label: "New note", run: () => addNote(itemId(menu.item)) },
+                  { label: "New writing space", run: () => addNote(itemId(menu.item), "ink") },
                   { label: "New folder", run: () => addFolder(itemId(menu.item)) },
                   { label: "Upload PDF or PPT", run: () => pickDocuments(itemId(menu.item)) },
                 ]

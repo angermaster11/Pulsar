@@ -1,10 +1,11 @@
 "use client";
 
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+  createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 import { api, uploadDocument } from "@/lib/client";
 import type { FilePlace } from "@/lib/files";
+import { inkSaverFor } from "@/lib/ink/ink-saver";
 import { saverFor, startSaving, unsavedEdits } from "@/lib/note-saver";
 import type { Folder, Note, NoteMeta, NotePatch, StoredFile, Tree } from "@/lib/types";
 
@@ -18,7 +19,7 @@ type Workspace = {
   createFolder: (parentId: string | null) => Promise<Folder>;
   renameFolder: (id: string, name: string) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
-  createNote: (folderId: string | null) => Promise<NoteMeta>;
+  createNote: (folderId: string | null, kind?: NoteMeta["kind"]) => Promise<NoteMeta>;
   /** Shows a note that the server made. */
   addNote: (note: NoteMeta) => void;
   editNote: (id: string, patch: NotePatch) => void;
@@ -51,6 +52,11 @@ export function folderWithDescendants(folders: Folder[], id: string) {
   return ids;
 }
 
+function discardEdits(noteId: string) {
+  saverFor(noteId).discard();
+  inkSaverFor(noteId).discard();
+}
+
 export function WorkspaceProvider({
   initial, name, children,
 }: {
@@ -76,7 +82,8 @@ export function WorkspaceProvider({
   useEffect(
     () => startSaving((meta) => {
         changes.current++;
-        mergeNote(meta.id, { updated_at: meta.updated_at });
+        // Can wait for the pen: this happens every second while you write.
+        startTransition(() => mergeNote(meta.id, { updated_at: meta.updated_at }));
       }),
     [mergeNote],
   );
@@ -146,15 +153,16 @@ export function WorkspaceProvider({
         const gone = folderWithDescendants(folders, id);
         const inside = (item: NoteMeta | StoredFile) =>
           item.folder_id !== null && gone.has(item.folder_id);
-        notes.filter(inside).forEach((note) => saverFor(note.id).discard());
+        notes.filter(inside).forEach((note) => discardEdits(note.id));
         setFolders((all) => all.filter((f) => !gone.has(f.id)));
         setNotes((all) => all.filter((note) => !inside(note)));
         setFiles((all) => all.filter((file) => !inside(file)));
       },
-      async createNote(folderId) {
+      async createNote(folderId, kind = "text") {
         changes.current++;
         const { content: _content, ...meta } = await api<Note>("POST", "/api/notes", {
           folder_id: folderId,
+          kind,
         });
         setNotes((all) => [...all, meta]);
         return meta;
@@ -184,7 +192,7 @@ export function WorkspaceProvider({
       async deleteNote(id) {
         changes.current++;
         await api("DELETE", `/api/notes/${id}`);
-        saverFor(id).discard();
+        discardEdits(id);
         setNotes((all) => all.filter((note) => note.id !== id));
       },
       async addDocument(file, place) {

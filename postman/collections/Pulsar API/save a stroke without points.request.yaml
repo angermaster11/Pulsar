@@ -1,0 +1,23 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{writing}}/ink'
+order: 23850
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "put": [
+        { "id": "{{stroke}}", "position": 1, "kind": "stroke", "color": "#eef1f6", "size": 3, "x": 10, "y": 20, "w": 30, "h": 40, "points": null }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('explains the error', () => pm.expect(pm.response.json().error).to.be.a('string'));

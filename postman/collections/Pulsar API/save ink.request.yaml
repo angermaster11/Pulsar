@@ -1,0 +1,24 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/notes/{{writing}}/ink'
+order: 23820
+headers:
+  - key: Content-Type
+    value: application/json
+  - key: X-Timezone
+    value: Asia/Kolkata
+body:
+  type: json
+  content: |-
+    {
+      "put": [
+        { "id": "{{stroke}}", "position": 1, "kind": "stroke", "color": "#eef1f6", "size": 3, "x": 10, "y": 20, "w": 30, "h": 40, "points": "AAAy" },
+        { "id": "{{shape}}", "position": 2, "kind": "rect", "color": "#eef1f6", "size": 3, "x": 10, "y": 20, "w": 30, "h": 40, "points": null }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test('raises the version', () => pm.expect(pm.response.json().content_version).to.eql(2));

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type KeyboardEvent } from "react";
-import { NoteIcon, SearchIcon } from "./icons";
+import { NoteIcon, PenIcon, SearchIcon } from "./icons";
 import { useWorkspace } from "./workspace";
 
 const MAX_RESULTS = 12;
@@ -78,7 +78,7 @@ export function NoteSearch() {
               onMouseMove={() => setActive(index)}
               onClick={() => go(note.id)}
             >
-              <span className="item-icon">{note.icon ?? <NoteIcon />}</span>
+              <span className="item-icon">{note.icon ?? (note.kind === "ink" ? <PenIcon /> : <NoteIcon />)}</span>
               <span className="item-label">{note.title || "Untitled"}</span>
               <span className="item-hint">
                 {folders.find((folder) => folder.id === note.folder_id)?.name}

@@ -31,6 +31,10 @@ class NoteSaver {
     return { ...this.sending, ...this.waiting };
   }
 
+  get hasUnsaved() {
+    return !isEmpty(this.unsaved);
+  }
+
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -123,7 +127,17 @@ class NoteSaver {
 }
 
 const savers = new Map<string, NoteSaver>();
-let onSaved: (meta: NoteMeta) => void = () => {};
+type Saved = Pick<NoteMeta, "id" | "updated_at">;
+let onSaved: (meta: Saved) => void = () => {};
+
+/** Something else that saves notes in the background: handwriting. */
+type OtherSaver = { flush(): Promise<void>; readonly hasUnsaved: boolean };
+const others: OtherSaver[] = [];
+const everySaver = (): OtherSaver[] => [...savers.values(), ...others];
+
+/** Saves it too on tab close, on reconnect and before logging out. */
+export const saveAlso = (saver: OtherSaver) => void others.push(saver);
+export const noteSaved = (meta: Saved) => onSaved(meta);
 
 export function saverFor(id: string) {
   let saver = savers.get(id);
@@ -144,14 +158,14 @@ export async function openNote(id: string): Promise<Note> {
 }
 
 /** Starts saving on tab close and reconnect. Returns a function that stops it. */
-export function startSaving(savedHandler: (meta: NoteMeta) => void) {
+export function startSaving(savedHandler: (meta: Saved) => void) {
   onSaved = savedHandler;
-  const flushAll = () => savers.forEach((saver) => void saver.flush());
+  const flushAll = () => everySaver().forEach((saver) => void saver.flush());
   const onVisibility = () => {
     if (document.visibilityState === "hidden") flushAll();
   };
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
-    if ([...savers.values()].some((saver) => !isEmpty(saver.unsaved))) {
+    if (everySaver().some((saver) => saver.hasUnsaved)) {
       flushAll();
       event.preventDefault();
     }
@@ -168,6 +182,6 @@ export function startSaving(savedHandler: (meta: NoteMeta) => void) {
 
 /** Waits for every note to be saved. False when something could not be. */
 export async function saveEverything() {
-  await Promise.all([...savers.values()].map((saver) => saver.flush()));
-  return [...savers.values()].every((saver) => isEmpty(saver.unsaved));
+  await Promise.all(everySaver().map((saver) => saver.flush()));
+  return everySaver().every((saver) => !saver.hasUnsaved);
 }
