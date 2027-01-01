@@ -69,7 +69,7 @@ export function libraryTools(p: { supabase: SupabaseClient; userId: string; time
         const like = `%${document.trim().replace(/[\\%_]/g, "\\$&")}%`;
         const [notes, files] = await Promise.all([
           supabase.from("notes").select("id, title").ilike("title", like).limit(1),
-          supabase.from("files").select("id, name").ilike("name", like).not("mime", "like", "image/%").limit(1),
+          supabase.from("files").select("id, name").ilike("name", like).not("mime", "like", "image/%").not("mime", "like", "audio/%").limit(1),
         ]);
         if (notes.data?.[0]) doc = { note_id: notes.data[0].id, file_id: null, title: notes.data[0].title };
         else if (files.data?.[0]) doc = { note_id: null, file_id: files.data[0].id, title: files.data[0].name };
@@ -167,7 +167,7 @@ export function libraryTools(p: { supabase: SupabaseClient; userId: string; time
       const [folders, notes, files] = await Promise.all([
         supabase.from("folders").select("id, name"),
         supabase.from("notes").select("title, folder_id", { count: "exact" }).order("updated_at", { ascending: false }).limit(70),
-        supabase.from("files").select("name, folder_id", { count: "exact" }).not("mime", "like", "image/%")
+        supabase.from("files").select("name, folder_id", { count: "exact" }).not("mime", "like", "image/%").not("mime", "like", "audio/%")
           .order("created_at", { ascending: false }).limit(40),
       ]);
       const failed = folders.error ?? notes.error ?? files.error;

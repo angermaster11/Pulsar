@@ -28,6 +28,7 @@ It is a personal app: one copy, one account, your own database. It is built to r
 | Feature | What you get |
 | --- | --- |
 | **Notes** | A block editor with slash commands, highlighted code, covers and icons, and folders inside folders. Saves as you type. |
+| **Voice notes** | Record inside a note and play it there. Goes on recording while you look at other notes. |
 | **Writing spaces** | Pages for your pen: pressure, colors, shapes, lasso and eraser on a page that grows as you write. In the same folders as your notes. |
 | **PDF and PowerPoint** | Upload, read and place them inside notes. Files are made smaller on the way in. |
 | **Daily memory** | Every day lists the notes you wrote and changed and the files you added, without you doing anything. |
@@ -72,7 +73,7 @@ npm install
 cp .env.example .env
 ```
 
-**2. Create the tables.** In the Supabase **SQL Editor**, run every file in [`supabase/migrations`](supabase/migrations), from `0001` to `0011`, in order.
+**2. Create the tables.** In the Supabase **SQL Editor**, run every file in [`supabase/migrations`](supabase/migrations), from `0001` to `0012`, in order.
 
 **3. Fill in `.env`.** Remove the `#` in front of the two Supabase lines.
 

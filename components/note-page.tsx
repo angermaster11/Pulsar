@@ -10,7 +10,7 @@ import { openNote, saverFor, type SaveStatus } from "@/lib/note-saver";
 import type { Note } from "@/lib/types";
 import { CoverPicker } from "./cover-picker";
 import { EmojiPicker } from "./emoji-picker";
-import { ImageIcon, SmileIcon } from "./icons";
+import { ImageIcon, MicIcon, SmileIcon } from "./icons";
 import { useWorkspace } from "./workspace";
 import type { EditorHandle } from "./editor";
 
@@ -190,6 +190,9 @@ function NoteView({ note, onReload }: { note: Note; onReload: () => void }) {
               <ImageIcon /> Add cover
             </button>
           )}
+          <button className="note-tool" onClick={() => editor.current?.recordVoice()}>
+            <MicIcon /> Voice note
+          </button>
           {!hasCover && pickingCover && coverPicker}
           {pickingIcon && (
             <EmojiPicker

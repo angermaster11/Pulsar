@@ -1,0 +1,30 @@
+/* Voice notes: the bar while you record, and the player in a note. */
+
+.voice-bar { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 46; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 9px 10px 9px 18px; border-radius: 22px; translate: -50% 0; }
+.voice-button { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.voice-light { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); }
+.voice-light[data-step="recording"] { background: #ff5d57; box-shadow: 0 0 0 calc(var(--level, 0) * 9px) rgb(255 93 87 / 0.3); transition: box-shadow 0.1s; }
+.voice-time { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.voice-words { min-width: 0; margin-right: 10px; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.voice-words[role="status"] { white-space: nowrap; }
+.voice-where { color: var(--text-3); }
+
+.prose a[href^="/api/files/"][href*="#voice"] { padding: 0; gap: 8px; background: none; border: 0; }
+.prose a[href^="/api/files/"][href*="#voice"]::before { content: "VOICE"; }
+.voice-player { display: flex; align-items: center; gap: 10px; width: min(440px, 100%); margin: 6px 0 4px; padding: 6px 8px; line-height: 1; background: var(--glass); border: 1px solid var(--line); border-radius: 999px; user-select: none; }
+.voice-player button { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: #000; background: var(--accent); }
+.voice-player button:disabled { opacity: 0.5; }
+.voice-player .voice-remove { width: 30px; height: 30px; color: var(--text-3); background: none; }
+.voice-player .voice-remove:hover { color: var(--text); background: var(--glass-hover); }
+.voice-player .voice-time { color: var(--text-2); font-size: 13px; }
+.voice-player input { flex: 1; min-width: 40px; height: 24px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.voice-player input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--done, 0%), rgb(255 255 255 / 0.2) 0); }
+.voice-player input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--done, 0%), rgb(255 255 255 / 0.2) 0); }
+.voice-player input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; }
+.voice-player input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+
+@media (max-width: 560px) {
+  .voice-bar { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); padding: 12px; }
+  .voice-words { flex: 1 0 calc(100% - 100px); margin: 0; }
+  .voice-button { flex: 1; }
+}

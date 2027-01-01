@@ -8,14 +8,20 @@ import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { useRouter } from "next/navigation";
-import { useImperativeHandle, useRef, type Ref } from "react";
-import { IMAGE_TYPES, uploadImage } from "@/lib/client";
-import { documentLink, fileUrl, PDF_ACCEPT, PPT_ACCEPT, viewerPath } from "@/lib/files";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from "react";
+import { IMAGE_TYPES, uploadAudio, uploadImage } from "@/lib/client";
+import { AUDIO_ACCEPT, documentLink, fileUrl, PDF_ACCEPT, PPT_ACCEPT, viewerPath, voiceLink } from "@/lib/files";
+import { takesVoiceNotes, voiceNote } from "@/lib/voice-note";
 import { CodeBlockView } from "./code-block";
 import { SlashCommands } from "./slash-commands";
+import { VoicePlayers } from "./voice-player";
 import { useWorkspace } from "./workspace";
 
-export type EditorHandle = { focusStart: () => void };
+export type EditorHandle = {
+  focusStart: () => void;
+  /** Records a voice note for the end of the note. */
+  recordVoice: () => void;
+};
 
 const lowlight = createLowlight(common);
 
@@ -32,6 +38,9 @@ export default function NoteEditor({
   const router = useRouter();
   const imageInput = useRef<HTMLInputElement>(null);
   const documentInput = useRef<HTMLInputElement>(null);
+  const audioInput = useRef<HTMLInputElement>(null);
+  /** Where the voice note goes that is being recorded. Null is the end. */
+  const voiceAt = useRef<number | null>(null);
 
   const editor = useEditor({
     content,
@@ -41,6 +50,7 @@ export default function NoteEditor({
         addNodeView: () => ReactNodeViewRenderer(CodeBlockView),
       }).configure({ lowlight, defaultLanguage: "plaintext", enableTabIndentation: true }),
       Image,
+      VoicePlayers,
       Placeholder.configure({
         placeholder: ({ node }) =>
           node.type.name === "heading"
@@ -50,7 +60,9 @@ export default function NoteEditor({
               : "",
       }),
       SlashCommands.configure({
-        onPick(kind) {
+        onPick(kind, at) {
+          if (kind === "voice") return record(at);
+          if (kind === "audio") return audioInput.current?.click();
           const input = (kind === "image" ? imageInput : documentInput).current;
           if (!input) return;
           if (kind !== "image") input.accept = kind === "pdf" ? PDF_ACCEPT : PPT_ACCEPT;
@@ -64,11 +76,18 @@ export default function NoteEditor({
       handleClick(_view, _pos, event) {
         const link = (event.target as HTMLElement).closest('a[href^="/api/files/"]');
         if (!link || event.button !== 0) return false;
+        if (voiceLink(link.getAttribute("href")!)) {
+          link.parentElement?.querySelector(`a[href="${link.getAttribute("href")}"] ~ .voice-player`)?.dispatchEvent(new Event("toggle-voice"));
+          return true;
+        }
         router.push(viewerPath(link.getAttribute("href")!.split(/[/#]/)[3]));
         return true;
       },
     },
     onUpdate: ({ editor }) => onChange(editor.getJSON()),
+    onTransaction({ transaction }) {
+      if (voiceAt.current !== null) voiceAt.current = transaction.mapping.map(voiceAt.current);
+    },
   });
 
   useImperativeHandle(
@@ -80,9 +99,30 @@ export default function NoteEditor({
         editor.view.dom.focus();
         editor.commands.focus("start");
       },
+      recordVoice: () => record(null),
     }),
     [editor],
   );
+
+  function record(at: number | null) {
+    voiceNote.start(noteId).then(() => (voiceAt.current = at), onError);
+  }
+
+  const insertVoice = useEffectEvent((content: JSONContent[]) => {
+    editor.commands.insertContentAt(voiceAt.current ?? editor.state.doc.content.size, content);
+    voiceAt.current = null;
+  });
+  useEffect(() => takesVoiceNotes(noteId, (content) => insertVoice(content)), [noteId]);
+
+  async function insertAudio(file: File) {
+    try {
+      const { id, name } = await uploadAudio(file, noteId);
+      if (editor.isDestroyed) return;
+      editor.chain().focus().insertContent([documentLink(id, name), { type: "paragraph" }]).run();
+    } catch (error) {
+      onError(error);
+    }
+  }
 
   async function insertImage(file: File) {
     try {
@@ -116,6 +156,17 @@ export default function NoteEditor({
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) void insertImage(file);
+        }}
+      />
+      <input
+        ref={audioInput}
+        type="file"
+        accept={AUDIO_ACCEPT}
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void insertAudio(file);
         }}
       />
       <input

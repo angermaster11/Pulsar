@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { TopBar } from "@/components/top-bar";
+import { VoiceBar } from "@/components/voice-bar";
 import { WorkspaceProvider } from "@/components/workspace";
 import { readProfile, readTree, userId } from "@/lib/api";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -42,6 +43,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <TopBar />
         {children}
       </div>
+      <VoiceBar />
     </WorkspaceProvider>
   );
 }

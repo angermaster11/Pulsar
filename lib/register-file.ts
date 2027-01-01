@@ -1,6 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { compress } from "./compress";
-import { FILE_COLUMNS, isDocument, type FilePlace } from "./files";
+import { FILE_COLUMNS, isAudio, isDocument, type FilePlace } from "./files";
 import type { StoredFile } from "./types";
 
 type Result =
@@ -29,7 +29,8 @@ export async function registerFile(
   const info = await bucket.info(path);
   if (info.error) return { problem: "missing" };
   const mime = info.data.contentType ?? "application/octet-stream";
-  if (documentOnly && !isDocument(mime)) return { problem: "not-document" };
+  // Sound belongs in a note. It has no page of its own.
+  if (documentOnly && !isDocument(mime) && !("note_id" in place && isAudio(mime))) return { problem: "not-document" };
 
   const size = (isDocument(mime) && (await shrink(bucket, path, mime))) || (info.data.size ?? 0);
   const { data, error } = await supabase

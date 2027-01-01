@@ -1,4 +1,4 @@
-import { documentType, fileUrl, type FilePlace } from "./files";
+import { audioType, documentType, fileUrl, type FilePlace } from "./files";
 import { phone } from "./phone";
 import { supabaseBrowser } from "./supabase-browser";
 import type { StoredFile } from "./types";
@@ -58,6 +58,14 @@ export async function uploadDocument(file: File, place: FilePlace): Promise<Stor
   return upload(file, type, place);
 }
 
+/** Uploads a recording or another sound file into a note. */
+export async function uploadAudio(file: File, noteId: string): Promise<StoredFile> {
+  const type = audioType(file.name);
+  if (!type) throw new Error("Use an MP3, M4A, WAV, OGG, WebM, AAC or FLAC file");
+  if (file.size > 50 * MB) throw new Error("Sound files can be up to 50 MB");
+  return upload(file, type, { note_id: noteId });
+}
+
 async function upload(file: File, type: string, place: FilePlace) {
   const supabase = supabaseBrowser();
   const { data } = await supabase.auth.getSession();
@@ -67,6 +75,9 @@ async function upload(file: File, type: string, place: FilePlace) {
   const { error } = await supabase.storage
     .from("files")
     .upload(`${data.session.user.id}/${id}`, new Blob([file], { type }), { contentType: type });
+  if (error && type.startsWith("audio/") && /mime type/i.test(error.message)) {
+    throw new Error("Run supabase/migrations/0012_voice_notes.sql in the Supabase SQL Editor, then try again");
+  }
   if (error) throw new Error(`Upload failed: ${error.message}`);
   return api<StoredFile>("POST", "/api/files", { id, name: file.name.slice(-300), ...place });
 }

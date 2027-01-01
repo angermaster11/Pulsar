@@ -878,7 +878,7 @@ paths:
     post:
       tags: [Files]
       operationId: registerFile
-      summary: Register an image, PDF or presentation already uploaded to storage
+      summary: Register an image, PDF, presentation or sound file already uploaded to storage
       description: >-
         The browser uploads straight to the private storage bucket at
         "{user id}/{file id}", then calls this. Size and type are read from
@@ -886,7 +886,8 @@ paths:
         folder_id for a document in the file tree, where null is the top level.
         PDF and .pptx files are replaced in storage by a compressed copy first,
         so size can be smaller than what was uploaded. Repeating the call for a
-        registered file returns it unchanged.
+        registered file returns it unchanged. A sound file, such as a voice note,
+        goes only into a note.
       parameters:
         - $ref: '#/components/parameters/Timezone'
       requestBody:

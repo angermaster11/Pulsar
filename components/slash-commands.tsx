@@ -6,18 +6,18 @@ import { Suggestion, type SuggestionProps } from "@tiptap/suggestion";
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { lastLanguage } from "@/lib/code-languages";
 import {
-  BulletIcon, CodeIcon, DividerIcon, ImageIcon, NumberIcon, PdfIcon, PptIcon, QuoteIcon,
+  BulletIcon, CodeIcon, DividerIcon, ImageIcon, MicIcon, NumberIcon, PdfIcon, PptIcon, QuoteIcon, SoundIcon,
 } from "./icons";
 
 type Chain = ReturnType<Editor["chain"]>;
-type Pick = "image" | "pdf" | "ppt";
+type Pick = "image" | "pdf" | "ppt" | "audio" | "voice";
 type Command = {
   name: string;
   label: string;
   icon: ReactNode;
   /** Changes the block. */
   apply?: (chain: Chain) => Chain;
-  /** Opens the file picker instead. */
+  /** Opens the file picker, or the microphone, instead. */
   pick?: Pick;
 };
 
@@ -27,6 +27,8 @@ const COMMANDS: Command[] = [
   { name: "h3", label: "Heading 3", icon: "H3", apply: (c) => c.setHeading({ level: 3 }) },
   { name: "code", label: "Code block", icon: <CodeIcon />, apply: (c) => c.setCodeBlock({ language: lastLanguage() }) },
   { name: "image", label: "Image", icon: <ImageIcon />, pick: "image" },
+  { name: "voice", label: "Voice note", icon: <MicIcon />, pick: "voice" },
+  { name: "audio", label: "Audio file", icon: <SoundIcon />, pick: "audio" },
   { name: "pdf", label: "PDF", icon: <PdfIcon />, pick: "pdf" },
   { name: "ppt", label: "PowerPoint", icon: <PptIcon />, pick: "ppt" },
   { name: "bullet", label: "Bullet list", icon: <BulletIcon />, apply: (c) => c.toggleBulletList() },
@@ -35,7 +37,7 @@ const COMMANDS: Command[] = [
   { name: "divider", label: "Divider", icon: <DividerIcon />, apply: (c) => c.setHorizontalRule() },
 ];
 
-export const SlashCommands = Extension.create<{ onPick: (kind: Pick) => void }>({
+export const SlashCommands = Extension.create<{ onPick: (kind: Pick, at: number) => void }>({
   name: "slashCommands",
   addOptions: () => ({ onPick: () => {} }),
   addProseMirrorPlugins() {
@@ -54,7 +56,7 @@ export const SlashCommands = Extension.create<{ onPick: (kind: Pick) => void }>(
         command: ({ editor, range, props: command }) => {
           const chain = editor.chain().focus().deleteRange(range);
           (command.apply?.(chain) ?? chain).run();
-          if (command.pick) onPick(command.pick);
+          if (command.pick) onPick(command.pick, editor.state.selection.from);
         },
         render: () => {
           let menu: ReactRenderer<MenuHandle, MenuProps>;

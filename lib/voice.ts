@@ -10,7 +10,7 @@ const LONGEST = 60_000;
 const SAMPLE_RATE = 24_000;
 
 /** Loudness from 0 to about 1, from the samples an analyser holds. */
-function meter(analyser: AnalyserNode) {
+export function meter(analyser: AnalyserNode) {
   const samples = new Float32Array(analyser.fftSize);
   return () => {
     analyser.getFloatTimeDomainData(samples);
@@ -18,6 +18,26 @@ function meter(analyser: AnalyserNode) {
     for (const sample of samples) sum += sample * sample;
     return Math.sqrt(sum / samples.length);
   };
+}
+
+/** Throws with what to do when there is no microphone to use. */
+export async function openMicrophone(): Promise<MediaStream> {
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    throw new Error("This browser cannot record here. Open Pulsar on localhost or over https");
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch (error) {
+    const { name } = error as DOMException;
+    throw new Error(
+      name === "NotAllowedError" ? (phone() ? "Allow the microphone for Pulsar in your phone's settings, then try again"
+        : "Allow the microphone for this page in your browser, then try again")
+        : name === "NotFoundError" ? "No microphone found"
+        : "Could not open the microphone. Another app may be using it",
+    );
+  }
 }
 
 export class Recording {
@@ -37,23 +57,7 @@ export class Recording {
    * nobody spoke or the recording was cancelled.
    */
   static async start(onEnd: (audio: Blob | null) => void) {
-    if (!navigator.mediaDevices || !window.MediaRecorder) {
-      throw new Error("This browser cannot record here. Open Pulsar on localhost or over https");
-    }
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-    } catch (error) {
-      const { name } = error as DOMException;
-      throw new Error(
-        name === "NotAllowedError" ? (phone() ? "Allow the microphone for Pulsar in your phone's settings, then try again"
-          : "Allow the microphone for this page in your browser, then try again")
-          : name === "NotFoundError" ? "No microphone found"
-          : "Could not open the microphone. Another app may be using it",
-      );
-    }
+    const stream = await openMicrophone();
     const context = new AudioContext();
     void context.resume();
     const analyser = context.createAnalyser();

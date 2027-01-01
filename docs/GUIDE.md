@@ -29,6 +29,7 @@ Open http://localhost:3000.
 | Main screen | Switch between **Home**, **Notes** and **Memory**. Log out from **Settings**, the person icon at the top right. |
 | Notes | Make a folder, a folder inside it, and a note. Type `/` in the note. Add a cover and an icon. Reload: everything is still there. |
 | Writing spaces | Press the pencil icon above the folders, or **New writing space** in a folder's menu, and write. Press the icon next to the title to choose another. Circle something with the lasso, then drag it, copy it or delete it. Draw a shape and pull its handles. Write to the bottom: the page goes on. Press **F** or the last button for full screen. Reload, or open it on your phone: everything is there. |
+| Voice notes | In a note type `/voice`, or press **Voice note** above the title, and talk. **Save** puts a player into the note. `/audio` adds a sound file you already have. |
 | PDF and PowerPoint | Press the upload icon above the folders, or **Upload PDF or PPT** in a folder's menu. Click a file to read it, and turn pages with the ← and → keys; drag it to move it. In a note, type `/pdf` or `/ppt`. |
 | Robot outfit | In **Settings > Robot outfit**, pick clothes. Open **Home**: the robot wears them. The choice is kept in that browser. |
 | Agent | On **Home**, press the microphone or Space and ask in Hindi, English or a mix: "Hey Pulsar, aaj maine kya kya padha?" Stop talking and it answers aloud, then listens again. The robot listens, thinks and speaks along with you. Tap or press Space to interrupt. Tell it something about you, press **New chat**, and ask about it. |
@@ -70,7 +71,7 @@ Home is a LangGraph agent on `openai/gpt-oss-120b` at Groq. For every message it
 
 ## Connect an AI assistant
 
-Pulsar is an MCP server at `/api/mcp` (streamable HTTP). An assistant can list, search and read notes, read daily memory, create folders and notes, add to a note, replace a note's text, and add and read PDF and PowerPoint files. It cannot delete anything.
+Pulsar is an MCP server at `/api/mcp` (streamable HTTP). An assistant can list, search and read notes, read daily memory, create folders and notes, add to a note, replace a note's text, add and read PDF and PowerPoint files, and add voice notes (sound files) to a note. It cannot delete anything.
 
 Files do not travel through MCP itself. The assistant asks for an upload address, sends the file there with an HTTP PUT, and then files it in a folder or note. That needs an assistant that can send HTTP requests, for example from a code tool.
 
@@ -120,6 +121,7 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 - Supabase pauses free projects after about a week without use. Your data is kept; press **Resume** in the dashboard.
 - Free projects have no automatic backups.
 - Images can be up to 10 MB each and PDF and PowerPoint files up to 50 MB. The free tier holds 1 GB in total.
+- Voice notes need `0012_voice_notes.sql`. They can be up to 2 hours long, about 14 MB an hour. They are not turned into text, so search and the agent know only their names.
 - Writing spaces need `0011_writing.sql`. Without it everything else works.
 - In a writing space a finger writes until you use a pen for the first time. After that a finger moves the page and two fingers zoom, so that your hand can rest on the screen. The finger button changes this. The eraser takes away whole strokes.
 - Handwriting is not turned into text, so search and the agent find a writing space by its title only.
@@ -142,6 +144,7 @@ It is signed with the key in `~/.android/debug.keystore` of this computer. An up
 | `components/outfits.ts`, `outfit-picker.tsx` | What the robot can wear, and choosing it in Settings. A new outfit is one entry in `OUTFITS`. |
 | `lib/hinglish.ts` | Shows Devanagari in Latin letters |
 | `lib/note-saver.ts` | Auto-save: queue, retry, and protection against an old tab overwriting newer text |
+| `lib/voice-note.ts`, `components/voice-bar.tsx`, `voice-player.ts` | Voice notes: recording and saving, the bar while it records, and the player in a note |
 | `components/ink-page.tsx`, `lib/ink` | Writing spaces: `ink-board.ts` (pen, tools and drawing), `items.ts` (the shape of strokes, and what touches what), `ink-saver.ts` (saves only the strokes that changed) |
 | `components/editor.tsx`, `slash-commands.tsx` | The editor and its commands |
 | `components/pdf-viewer.tsx`, `ppt-viewer.tsx` | The readers, built on PDF.js and pptx-renderer. Files are drawn in the browser. `npm install` copies its assets to `public/pdfjs`. |
